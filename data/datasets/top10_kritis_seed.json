@@ -1,0 +1,102 @@
+[
+  {
+    "rank": 1,
+    "pemeriksaan": "PO2 (Analisa Gas Darah)",
+    "kategori": "Respirasi",
+    "nilaiKritis": "PO2 < 55 mm Hg",
+    "contohKasus": "PO2 42 mm Hg (Sampel Arteri)",
+    "levelRisiko": 4,
+    "tindakanMandiri": "Posisikan High-Fowler 90 derajat, berikan O2 NRM 12-15 Lpm, siapkan suction lendir paten",
+    "pelaporanSbar": "Lapor Dokter, pasien mengalami desaturasi berat PO2 42 mmHg. Oksigen NRM 15 Lpm terpasang. Mohon evaluasi intubasi/NIV cito."
+  },
+  {
+    "rank": 2,
+    "pemeriksaan": "Kalium Serum (Elektrolit)",
+    "kategori": "Kardiologi",
+    "nilaiKritis": "Kalium < 2.5 mEq/L atau > 6.5 mEq/L",
+    "contohKasus": "Kalium 2.1 mEq/L dengan aritmia ventrikel",
+    "levelRisiko": 4,
+    "tindakanMandiri": "Cek nadi karotis, mulai CPR jika henti sirkulasi, pasang monitor EKG/AED, aktifkan Code Blue",
+    "pelaporanSbar": "Lapor Dokter, pasien tidak teraba nadi karotis dengan kalium 2.1 mEq/L. Siklus CPR sedang berlangsung dan Code Blue diaktifkan."
+  },
+  {
+    "rank": 3,
+    "pemeriksaan": "Glukosa Sewaktu (Metabolik)",
+    "kategori": "Endokrin",
+    "nilaiKritis": "GDS > 450 mg/dL atau < 50 mg/dL",
+    "contohKasus": "Glukosa Sewaktu 831.36 mg/dL (Krisis KAD)",
+    "levelRisiko": 3,
+    "tindakanMandiri": "Posisikan semi-fowler, pasang IV bore besar No. 18/20, guyur NaCl 0.9% 1000 mL dalam 1 jam",
+    "pelaporanSbar": "Lapor Dokter, GDS pasien 831 mg/dL dengan tanda dehidrasi berat. Hidrasi kolf pertama berjalan. Mohon protokol insulin reguler."
+  },
+  {
+    "rank": 4,
+    "pemeriksaan": "Natrium Serum (Elektrolit)",
+    "kategori": "Metabolik",
+    "nilaiKritis": "Natrium < 120 mmol/L atau > 160 mmol/L",
+    "contohKasus": "Natrium 118.3 mmol/L (Hiponatremia Akut)",
+    "levelRisiko": 4,
+    "tindakanMandiri": "Pasang pengaman tempat tidur, siapkan suction cegah aspirasi kejang, batasi asupan cairan bebas",
+    "pelaporanSbar": "Lapor Dokter, natrium 118.3 mmol/L dengan penurunan kesadaran apatis. Mohon instruksi koreksi NaCl hipertonik 3%."
+  },
+  {
+    "rank": 5,
+    "pemeriksaan": "Laktat Darah (Sepsis)",
+    "kategori": "Infeksi & Sepsis",
+    "nilaiKritis": "Laktat > 3.0 mmol/L",
+    "contohKasus": "Laktat 3.8 mmol/L + Tensi 88/55 mmHg",
+    "levelRisiko": 3,
+    "tindakanMandiri": "Ambil kultur darah sebelum antibiotik, guyur kristaloid 30 mL/kgBB, pasang kateter urin pantau diuresis",
+    "pelaporanSbar": "Lapor Dokter, laktat 3.8 mmol/L dan tensi 88/55 mmHg. Resusitasi cairan kristaloid berjalan. Mohon konfirmasi antibiotik empiris."
+  },
+  {
+    "rank": 6,
+    "pemeriksaan": "pH Darah (Analisa Gas Darah)",
+    "kategori": "Asam Basa",
+    "nilaiKritis": "pH < 7.20 atau > 7.60",
+    "contohKasus": "pH 7.15 (Asidemia Berat)",
+    "levelRisiko": 4,
+    "tindakanMandiri": "Oksigenasi konsentrasi tinggi, pasang monitor hemodinamik ketat, siapkan jalur IV resusitasi",
+    "pelaporanSbar": "Lapor Dokter, pH 7.15 dengan kompensasi pernapasan Kussmaul. Mohon evaluasi terapi bikarbonat dan rawat ICU."
+  },
+  {
+    "rank": 7,
+    "pemeriksaan": "PCO2 (Analisa Gas Darah)",
+    "kategori": "Respirasi",
+    "nilaiKritis": "PCO2 > 60 mm Hg atau < 20 mm Hg",
+    "contohKasus": "PCO2 68 mm Hg (Retensi CO2 Akut)",
+    "levelRisiko": 4,
+    "tindakanMandiri": "Posisikan duduk tegak, bersihkan sekret jalan napas, waspada penurunan kesadaran CO2 narcosis",
+    "pelaporanSbar": "Lapor Dokter, PCO2 68 mmHg pasien tampak somnolen. O2 kanul terpasang. Mohon instruksi ventilator mekanik."
+  },
+  {
+    "rank": 8,
+    "pemeriksaan": "Trombosit (Hematologi)",
+    "kategori": "Hematologi",
+    "nilaiKritis": "Trombosit < 20.000 /uL",
+    "contohKasus": "Trombosit 14.000 /uL",
+    "levelRisiko": 3,
+    "tindakanMandiri": "Hindari injeksi intramuskular, pasang pengaman ranjang, observasi perdarahan gusi/hematuria",
+    "pelaporanSbar": "Lapor Dokter, trombosit 14.000/uL tanpa perdarahan aktif masif. Mohon resep transfusi konsentrat trombosit (TC)."
+  },
+  {
+    "rank": 9,
+    "pemeriksaan": "Hemoglobin (Hematologi)",
+    "kategori": "Hematologi",
+    "nilaiKritis": "Hb < 6.0 g/dL",
+    "contohKasus": "Hb 5.2 g/dL + Konjungtiva Anemis Berat",
+    "levelRisiko": 3,
+    "tindakanMandiri": "Tirah baring total, pasang oksigen nasal 2-4 Lpm, ambil sampel darah untuk crossmatch PRC 2 kolf",
+    "pelaporanSbar": "Lapor Dokter, Hb 5.2 g/dL dengan tensi 90/60 mmHg. Sampel darah crossmatch sudah dikirim ke BDRS. Mohon instruksi transfusi."
+  },
+  {
+    "rank": 10,
+    "pemeriksaan": "Troponin I / T (Kardiologi)",
+    "kategori": "Kardiologi",
+    "nilaiKritis": "Troponin Kuantitatif > Nilai Ambang Positif Akut",
+    "contohKasus": "Troponin Positif + Nyeri Dada Khas",
+    "levelRisiko": 4,
+    "tindakanMandiri": "Tirah baring total, rekam EKG 12 sadapan < 10 menit, pasang O2 jika SpO2 < 90%, pasang IV line",
+    "pelaporanSbar": "Lapor Dokter, troponin positif dan nyeri dada substernal menjalar. EKG 12 lead siap dibaca. Mohon instruksi protokol ACS."
+  }
+]

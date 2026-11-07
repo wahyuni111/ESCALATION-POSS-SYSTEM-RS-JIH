@@ -4,7 +4,6 @@ import {
   ArrowRight,
   ShieldCheck,
   ChevronRight,
-  Activity,
   FlaskConical
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -29,48 +28,32 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     onNavigate('guideline');
   };
 
-  const handleOpenRiskDetail = (scenarioId: string) => {
-    onSelectScenario(scenarioId);
-    onNavigate('risk-detail');
-  };
-
   return (
     <div className="space-y-6">
-      {/* Sambutan Shift Jaga Klinis */}
-      <div className="bg-jih-navy rounded-xl p-5 sm:p-6 text-white border border-jih-navy-muted/40 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-500/20 text-blue-200 text-xs font-medium">
-              <Activity className="w-3.5 h-3.5 text-blue-300" aria-hidden="true" />
-              <span>Kesiapsiagaan Klinis Bangsal RS JIH Purwokerto</span>
-            </div>
-            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
-              Selamat Bertugas, {currentUser?.name || 'Perawat Pelaksana'}
-            </h2>
-            <p className="text-xs sm:text-sm text-blue-100/80 leading-relaxed max-w-2xl">
-              Unit: <span className="font-semibold text-white">{currentUser?.ward}</span> • Shift: <span className="font-semibold text-white">{currentUser?.shift}</span>.
-              Pantau kondisi kamar pasien dan panduan tindakan mandiri saat dokter berhalangan pada papan kendali di bawah.
-            </p>
-          </div>
-
-          {currentUser?.roleType === 'laboran' && (
-            <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 flex-wrap">
-              <button
-                onClick={() => onNavigate('lab-input')}
-                className="px-3.5 py-2 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-amber-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                title="Buka panel petugas laboran untuk entri hasil nilai kritis"
-              >
-                <FlaskConical className="w-4 h-4 text-amber-300" aria-hidden="true" />
-                <span>Entri Nilai Kritis Lab (LIS)</span>
-              </button>
-            </div>
-          )}
+      {/* Header Info Bangsal */}
+      <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-base sm:text-lg font-bold text-slate-900">
+            Papan Pemantauan Pasien Bangsal
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Petugas: <span className="font-semibold text-slate-800">{currentUser?.name}</span> • <span className="text-slate-600">{currentUser?.ward}</span> ({currentUser?.shift})
+          </p>
         </div>
+
+        {currentUser?.roleType === 'laboran' && (
+          <button
+            onClick={() => onNavigate('lab-input')}
+            className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors self-start sm:self-auto shrink-0 shadow-xs"
+          >
+            <FlaskConical className="w-4 h-4" aria-hidden="true" />
+            <span>Entri Nilai Kritis (LIS)</span>
+          </button>
+        )}
       </div>
 
       {/* 1. VISUALISASI RUANG JAGA BANGSAL & POLI (Ward Action Board) */}
       <WardMonitoringBoard
-        onSelectScenario={handleOpenRiskDetail}
         onOpenGuideline={handleOpenGuideline}
       />
 
@@ -162,19 +145,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 pt-3 border-t border-slate-100 text-xs">
-                <button
-                  onClick={() => handleOpenRiskDetail(sc.id)}
-                  className="flex-1 py-1.5 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-center transition-colors"
-                >
-                  Detail Risiko
-                </button>
+              <div className="pt-3 border-t border-slate-100 text-xs">
                 <button
                   onClick={() => handleOpenGuideline(sc.id)}
-                  className="flex-1 py-1.5 px-2 rounded-lg bg-jih-blue hover:bg-jih-blue-hover text-white font-semibold text-center transition-colors flex items-center justify-center gap-1"
+                  className="w-full py-2 px-3 rounded-lg bg-jih-blue hover:bg-jih-blue-hover text-white font-semibold text-center transition-colors flex items-center justify-center gap-1.5 shadow-xs"
                 >
-                  <span>Panduan SBAR</span>
-                  <ArrowRight className="w-3 h-3" />
+                  <span>Buka Panduan Tindakan & SBAR</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>

@@ -18,12 +18,10 @@ import { RiskLevel, WardRoom } from '../../types/clinical';
 import { RiskBadge } from '../common/RiskBadge';
 
 interface WardMonitoringBoardProps {
-  onSelectScenario: (scenarioId: string) => void;
   onOpenGuideline: (scenarioId: string) => void;
 }
 
 export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
-  onSelectScenario,
   onOpenGuideline
 }) => {
   const { rooms, deleteRoom, clearNormalRooms } = useClinical();
@@ -464,17 +462,11 @@ export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
                   </div>
                 </div>
 
-                {/* Action Buttons */}
-                <div className="flex items-center gap-2 pt-3 mt-3 border-t border-slate-100 text-xs">
-                  <button
-                    onClick={() => onSelectScenario(room.scenarioId)}
-                    className="flex-1 py-1.5 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-center transition-colors"
-                  >
-                    Detail Risiko
-                  </button>
+                {/* Action Button */}
+                <div className="pt-3 mt-3 border-t border-slate-100 text-xs">
                   <button
                     onClick={() => onOpenGuideline(room.scenarioId)}
-                    className={`flex-1 py-1.5 px-3 rounded-lg font-semibold text-white flex items-center justify-center gap-1 transition-colors ${
+                    className={`w-full py-2 px-3 rounded-lg font-semibold text-white flex items-center justify-center gap-1.5 transition-colors shadow-xs ${
                       isCritical
                         ? 'bg-rose-600 hover:bg-rose-700'
                         : isHigh
@@ -484,8 +476,8 @@ export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
                         : 'bg-emerald-600 hover:bg-emerald-700'
                     }`}
                   >
-                    <span>{isNormal ? 'Pantau Terjadwal' : 'Panduan SBAR'}</span>
-                    <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                    <span>{isNormal ? 'Panduan Observasi Terjadwal' : 'Buka Panduan Tindakan & SBAR'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>

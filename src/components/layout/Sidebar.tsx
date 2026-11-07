@@ -2,7 +2,6 @@ import React from 'react';
 import {
   LayoutDashboard,
   Search,
-  Activity,
   FileCheck2,
   FlaskConical,
   Settings,
@@ -82,12 +81,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Pencarian Skenario',
       sublabel: 'Pemeriksaan & Ambang Lab',
       icon: Search
-    },
-    {
-      id: 'risk-detail',
-      label: 'Klasifikasi Risiko',
-      sublabel: 'Matriks Level 1 - 4',
-      icon: Activity
     },
     {
       id: 'guideline',

@@ -1,0 +1,65 @@
+{
+  "hospital": "Rumah Sakit JIH Purwokerto",
+  "installation": "Laboratorium Sentral (LIS)",
+  "referenceRanges": {
+    "PO2": {
+      "unit": "mm Hg",
+      "normal": "80 - 100",
+      "criticalLow": 55,
+      "specimen": "Darah Arteri"
+    },
+    "PCO2": {
+      "unit": "mm Hg",
+      "normal": "35 - 45",
+      "criticalLow": 20,
+      "criticalHigh": 60,
+      "specimen": "Darah Arteri"
+    },
+    "pH": {
+      "unit": "pH unit",
+      "normal": "7.35 - 7.45",
+      "criticalLow": 7.20,
+      "criticalHigh": 7.60,
+      "specimen": "Darah Arteri"
+    },
+    "Kalium": {
+      "unit": "mEq/L",
+      "normal": "3.5 - 5.0",
+      "criticalLow": 2.5,
+      "criticalHigh": 6.5,
+      "specimen": "Serum Darah"
+    },
+    "Natrium": {
+      "unit": "mmol/L",
+      "normal": "135 - 147",
+      "criticalLow": 120,
+      "criticalHigh": 160,
+      "specimen": "Serum Darah"
+    },
+    "Glukosa Sewaktu": {
+      "unit": "mg/dL",
+      "normal": "70 - 140",
+      "criticalLow": 50,
+      "criticalHigh": 450,
+      "specimen": "Plasma / Serum"
+    },
+    "Laktat": {
+      "unit": "mmol/L",
+      "normal": "0.5 - 2.0",
+      "criticalHigh": 3.0,
+      "specimen": "Plasma Darah"
+    },
+    "Trombosit": {
+      "unit": "/uL",
+      "normal": "150.000 - 450.000",
+      "criticalLow": 20000,
+      "specimen": "Darah EDTA"
+    },
+    "Hemoglobin": {
+      "unit": "g/dL",
+      "normal": "12.0 - 16.0",
+      "criticalLow": 6.0,
+      "specimen": "Darah EDTA"
+    }
+  }
+}

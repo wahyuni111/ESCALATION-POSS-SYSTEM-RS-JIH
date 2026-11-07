@@ -3,8 +3,7 @@ import {
   Search,
   Filter,
   X,
-  ArrowRight,
-  FileText
+  ArrowRight
 } from 'lucide-react';
 import { DUMMY_SCENARIOS } from '../data/dummyScenarios';
 import { RiskBadge } from '../components/common/RiskBadge';
@@ -49,11 +48,6 @@ export const SearchPage: React.FC<SearchPageProps> = ({
     setSelectedDept('all');
     setSelectedRisk('all');
     setSelectedCategory('all');
-  };
-
-  const handleOpenDetail = (id: string) => {
-    onSelectScenario(id);
-    onNavigate('risk-detail');
   };
 
   const handleOpenGuideline = (id: string) => {
@@ -287,19 +281,12 @@ export const SearchPage: React.FC<SearchPageProps> = ({
               </div>
 
               {/* Tombol Aksi */}
-              <div className="flex items-center gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
-                <button
-                  onClick={() => handleOpenDetail(sc.id)}
-                  className="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors flex items-center gap-1"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>Detail Risiko</span>
-                </button>
+              <div className="shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
                 <button
                   onClick={() => handleOpenGuideline(sc.id)}
-                  className="px-4 py-2 rounded-lg bg-jih-blue hover:bg-jih-blue-hover text-white font-bold text-xs transition-colors flex items-center gap-1.5 shadow-xs"
+                  className="px-4 py-2 rounded-lg bg-jih-blue hover:bg-jih-blue-hover text-white font-semibold text-xs transition-colors flex items-center gap-1.5 shadow-xs"
                 >
-                  <span>Buka Panduan SBAR</span>
+                  <span>Buka Panduan Tindakan & SBAR</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
