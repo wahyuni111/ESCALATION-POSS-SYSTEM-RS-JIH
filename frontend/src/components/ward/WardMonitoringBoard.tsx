@@ -13,7 +13,10 @@ import {
   Star,
   Sun,
   Sunset,
-  Moon
+  Moon,
+  Cpu,
+  Search,
+  X
 } from 'lucide-react';
 import { useClinical } from '../../context/ClinicalContext';
 import { useAuth } from '../../context/AuthContext';
@@ -104,9 +107,10 @@ export const getClinicalTimeTarget = (riskLevel: RiskLevel, elapsedMinutes: numb
 export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
   onOpenGuideline
 }) => {
-  const { rooms, deleteRoom, clearNormalRooms } = useClinical();
+  const { rooms, isLoading, backendConnected, setSelectedRoomId, deleteRoom, clearNormalRooms } = useClinical();
   const { currentUser } = useAuth();
 
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [filterScope, setFilterScope] = useState<'all' | 'my-rooms'>('all');
   const [filterShift, setFilterShift] = useState<ShiftFilterKey>('all');
   const [filterLevel, setFilterLevel] = useState<RiskLevel | 'all'>('all');
@@ -158,7 +162,17 @@ export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
         ? roomShift === userShiftKey
         : roomShift === filterShift;
 
-    return matchScope && matchLevel && matchWard && matchShift;
+    const q = searchQuery.trim().toLowerCase();
+    const matchSearch =
+      !q ||
+      room.roomNumber.toLowerCase().includes(q) ||
+      room.patientInitials.toLowerCase().includes(q) ||
+      (room.rmNumber || '').toLowerCase().includes(q) ||
+      room.criticalFlag.toLowerCase().includes(q) ||
+      room.currentDiagnosis.toLowerCase().includes(q) ||
+      (room.assignedNurse || '').toLowerCase().includes(q);
+
+    return matchScope && matchLevel && matchWard && matchShift && matchSearch;
   });
 
   const criticalCount = rooms.filter((r) => r.riskLevel === 4).length;
@@ -338,22 +352,46 @@ export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
           </button>
         </div>
 
-        {/* Filter Unit / Bangsal */}
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <label htmlFor="ward-select" className="text-slate-500 whitespace-nowrap text-xs">Unit:</label>
-          <select
-            id="ward-select"
-            value={selectedWard}
-            onChange={(e) => setSelectedWard(e.target.value)}
-            className="w-full sm:w-auto bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 outline-none text-xs hover:border-slate-300 transition-colors"
-          >
-            <option value="all">Semua Bangsal & ICU</option>
-            {wards.map((w) => (
-              <option key={w} value={w}>
-                {w}
-              </option>
-            ))}
-          </select>
+        {/* Filter Unit / Bangsal & Pencarian Cepat */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
+          <div className="relative flex-1 sm:w-56">
+            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari RM, parameter, ICD..."
+              aria-label="Cari pasien, nomor RM, parameter lab, atau diagnosis ICD"
+              className="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder:text-slate-500 outline-none focus:border-jih-blue"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                aria-label="Hapus pencarian"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="ward-select" className="text-slate-700 font-semibold whitespace-nowrap text-xs">Unit:</label>
+            <select
+              id="ward-select"
+              value={selectedWard}
+              onChange={(e) => setSelectedWard(e.target.value)}
+              className="w-full sm:w-auto bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold text-slate-800 outline-none text-xs hover:border-slate-400 transition-colors"
+            >
+              <option value="all">Semua Bangsal & ICU</option>
+              {wards.map((w) => (
+                <option key={w} value={w}>
+                  {w}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -461,7 +499,27 @@ export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
 
       {/* Grid Kartu Ruangan Bangsal & Poli */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
-        {filteredRooms.length === 0 ? (
+        {isLoading && rooms.length === 0 ? (
+          <div className="col-span-full py-12 px-4 text-center rounded-xl border border-slate-200 bg-slate-50/70">
+            <Cpu className="w-9 h-9 text-jih-blue mx-auto mb-2 animate-pulse" aria-hidden="true" />
+            <h4 className="text-sm font-bold text-slate-800">
+              Memuat Data Pasien MIMIC-IV & Prediksi Model ML...
+            </h4>
+            <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
+              Menghubungi Backend Golang (:8080) untuk mengambil rekam klinis MIMIC-IV dan skor klasifikasi HistGradientBoosting.
+            </p>
+          </div>
+        ) : !backendConnected && rooms.length === 0 ? (
+          <div className="col-span-full py-12 px-4 text-center rounded-xl border border-dashed border-rose-300 bg-rose-50/50">
+            <ShieldAlert className="w-9 h-9 text-rose-600 mx-auto mb-2" aria-hidden="true" />
+            <h4 className="text-sm font-bold text-rose-950">
+              Data Pasien Belum Tersedia (Backend Golang Tidak Aktif)
+            </h4>
+            <p className="text-xs text-rose-800 max-w-lg mx-auto mt-1">
+              Dasbor tidak menggunakan data dummy statis. Jalankan <code className="font-mono bg-rose-100 px-1.5 py-0.5 rounded">npm run ml</code> dan <code className="font-mono bg-rose-100 px-1.5 py-0.5 rounded">npm run backend</code> lalu tekan Muat Ulang.
+            </p>
+          </div>
+        ) : filteredRooms.length === 0 ? (
           <div className="col-span-full py-12 px-4 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
             <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
             <h4 className="text-sm font-bold text-slate-800">
@@ -474,21 +532,26 @@ export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
                 ? `Tidak ada laporan kasus kritis yang tercatat pada filter shift ini (${filterShift}). Anda dapat memilih "Semua Shift" untuk melihat seluruh kamar bangsal.`
                 : 'Seluruh kamar pasien terpantau stabil sesuai kriteria filter yang Anda pilih.'}
             </p>
-            <div className="mt-3 flex items-center justify-center gap-2">
-              {filterShift !== 'all' && (
+            <div className="mt-3 flex items-center justify-center gap-2 flex-wrap">
+              {(filterShift !== 'all' || filterLevel !== 'all' || selectedWard !== 'all' || searchQuery) && (
                 <button
                   type="button"
-                  onClick={() => setFilterShift('all')}
-                  className="px-3 py-1.5 bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-200 transition-colors"
+                  onClick={() => {
+                    setFilterShift('all');
+                    setFilterLevel('all');
+                    setSelectedWard('all');
+                    setSearchQuery('');
+                  }}
+                  className="px-3.5 py-2 bg-slate-200 text-slate-800 rounded-lg text-xs font-bold hover:bg-slate-300 transition-colors"
                 >
-                  Lihat Semua Shift (24 Jam)
+                  Reset Semua Filter
                 </button>
               )}
               {filterScope === 'my-rooms' && (
                 <button
                   type="button"
                   onClick={() => setFilterScope('all')}
-                  className="px-3 py-1.5 bg-jih-blue text-white rounded-lg text-xs font-semibold hover:bg-jih-blue-hover transition-colors"
+                  className="px-3.5 py-2 bg-jih-blue text-white rounded-lg text-xs font-bold hover:bg-jih-blue-hover transition-colors"
                 >
                   Lihat Semua Ruangan
                 </button>
@@ -524,30 +587,30 @@ export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
               >
                 <div>
                   {/* Informasi Shift & Jam Lapor LIS di Puncak Kartu */}
-                  <div className="flex items-center justify-between gap-1.5 mb-2 pb-2 border-b border-slate-100 text-[10px]">
+                  <div className="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-200 text-xs">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-bold border ${shiftInfo.badgeClass}`}>
-                        <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span>{shiftInfo.label} ({shiftInfo.hours})</span>
+                        <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{shiftInfo.label}</span>
                       </span>
 
                       {isSameShiftAsUser && (
-                        <span className="font-bold text-jih-blue bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">
+                        <span className="font-bold text-jih-blue bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
                           Shift Anda
                         </span>
                       )}
                     </div>
 
-                    <span className="font-mono font-bold text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded shrink-0">
+                    <span className="font-mono font-bold text-slate-800 bg-slate-100 border border-slate-300 px-2 py-0.5 rounded shrink-0">
                       {shiftInfo.timeStr}
                     </span>
                   </div>
 
                   {/* Badge Khusus Ruangan Tanggung Jawab Saya */}
                   {isMyRoom && (
-                    <div className="mb-2.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-100/90 border border-jih-blue/40 text-jih-blue text-[10px] font-bold">
-                      <Star className="w-3 h-3 text-amber-500 fill-amber-400 shrink-0" aria-hidden="true" />
-                      <span>Ruang Asuhan Anda (Tanggung Jawab Shift Ini)</span>
+                    <div className="mb-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-100/90 border border-jih-blue/40 text-jih-blue text-xs font-bold">
+                      <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400 shrink-0" aria-hidden="true" />
+                      <span>Ruang Asuhan Anda</span>
                     </div>
                   )}
 
@@ -555,17 +618,17 @@ export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <h3 className="font-bold text-sm text-slate-900 truncate">
+                        <h3 className="font-bold text-base text-slate-950 leading-snug">
                           {room.roomNumber}
                         </h3>
                         {room.rmNumber && (
-                          <span className="font-mono text-[10px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.2 rounded">
+                          <span className="font-mono text-xs font-bold text-slate-700 bg-slate-100 border border-slate-300 px-2 py-0.5 rounded">
                             RM {room.rmNumber}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-500 truncate mt-0.5">
-                        {room.patientInitials}, {room.ageGender} • {room.wardName}
+                      <p className="text-xs font-medium text-slate-700 mt-1 leading-snug">
+                        {room.patientInitials} ({room.ageGender}) • {room.wardName}
                       </p>
                     </div>
 
@@ -577,45 +640,60 @@ export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
                         <button
                           type="button"
                           onClick={() => deleteRoom(room.id)}
-                          className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors"
+                          className="p-1.5 rounded text-slate-600 hover:text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors"
                           title={`Hapus ${room.roomNumber} dari dasbor (Akses Khusus Laboran)`}
                           aria-label={`Hapus ${room.roomNumber}`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
                       )}
                     </div>
                   </div>
 
                   {/* Tanda Bahaya & Temuan Kritis Klinis */}
-                  <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5">
-                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                      <span>Tanda Bahaya & Nilai Kritis:</span>
-                      <span className="text-[10px] text-jih-blue flex items-center gap-1 font-semibold normal-case font-mono">
-                        <FlaskConical className="w-3 h-3 text-jih-blue" aria-hidden="true" />
+                  <div className="mt-3.5 pt-3 border-t border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                      <span>Nilai Kritis & Parameter Lab</span>
+                      <span className="text-xs text-jih-blue flex items-center gap-1 font-semibold font-mono">
+                        <FlaskConical className="w-3.5 h-3.5 text-jih-blue" aria-hidden="true" />
                         {room.noLab ? `LIS ${room.noLab.slice(-6)}` : 'LIS Laborat'}
                       </span>
                     </div>
-                    <p className="text-xs sm:text-sm font-semibold text-slate-900 leading-snug">
+                    <p className="text-sm sm:text-base font-bold text-slate-950 leading-snug">
                       {room.criticalFlag}
                     </p>
-                    <p className="text-[11px] text-slate-500 truncate">
-                      <span className="font-medium text-slate-600">Diagnosis:</span> {room.currentDiagnosis}
+                    <p className="text-xs text-slate-800 leading-relaxed">
+                      <span className="font-bold text-slate-900">Diagnosis ICD: </span>
+                      {room.currentDiagnosis}
                     </p>
 
+                    {room.mlModelUsed && (
+                      <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-800">
+                          <Cpu className="w-3.5 h-3.5 text-jih-blue shrink-0" aria-hidden="true" />
+                          <span>{room.mlModelUsed}</span>
+                        </span>
+                        {typeof room.mlConfidence === 'number' && room.mlConfidence > 0 && (
+                          <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2 py-0.5 rounded shrink-0">
+                            Keyakinan {(room.mlConfidence * 100).toFixed(1)}%
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     {/* Informasi Perawat Penanggung Jawab (PPJP) */}
-                    <div className="text-[10px] text-slate-500 flex items-center justify-between pt-1 border-t border-dashed border-slate-200">
+                    <div className="text-xs text-slate-700 flex items-center justify-between gap-2 pt-2 border-t border-dashed border-slate-300">
                       <span className="truncate">
-                        Perawat PPJP:{' '}
-                        <strong className={isMyRoom ? 'text-jih-blue font-bold' : 'text-slate-800'}>
+                        PPJP:{' '}
+                        <strong className={isMyRoom ? 'text-jih-blue font-bold' : 'text-slate-900'}>
                           {isMyRoom
                             ? `Anda (${currentUser?.name})`
                             : room.assignedNurse || room.nurseReceiver || 'Tim Bangsal'}
                         </strong>
                       </span>
                       {room.reportedAt && (
-                        <span className="font-mono text-[9px] text-slate-400 shrink-0 ml-1">
-                          Lapor: {shiftInfo.timeStr}
+                        <span className="font-mono text-xs font-medium text-slate-700 shrink-0">
+                          Lapor {shiftInfo.timeStr}
                         </span>
                       )}
                     </div>
@@ -623,19 +701,19 @@ export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
 
                   {/* Rekomendasi Tindakan & Kewenangan Mandiri Terpadu */}
                   <div
-                    className={`mt-3 rounded-lg p-3 text-xs ${
+                    className={`mt-3.5 rounded-lg p-3.5 text-xs sm:text-[13px] ${
                       isCritical
-                        ? 'bg-rose-50/80 border border-rose-200/80 text-rose-950'
+                        ? 'bg-rose-50/90 border border-rose-200 text-rose-950'
                         : isHigh
-                        ? 'bg-orange-50/80 border border-orange-200/80 text-orange-950'
+                        ? 'bg-orange-50/90 border border-orange-200 text-orange-950'
                         : isModerate
-                        ? 'bg-amber-50/80 border border-amber-200/80 text-amber-950'
-                        : 'bg-emerald-50/70 border border-emerald-200/70 text-emerald-950'
+                        ? 'bg-amber-50/90 border border-amber-200 text-amber-950'
+                        : 'bg-emerald-50/80 border border-emerald-200 text-emerald-950'
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 font-bold text-[11px] uppercase tracking-wide mb-1 text-slate-800">
+                    <div className="flex items-center gap-1.5 font-bold text-xs uppercase tracking-wide mb-1.5 text-slate-900">
                       <AlertTriangle
-                        className={`w-3.5 h-3.5 shrink-0 ${
+                        className={`w-4 h-4 shrink-0 ${
                           isCritical
                             ? 'text-rose-600'
                             : isHigh
@@ -646,54 +724,54 @@ export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
                         }`}
                         aria-hidden="true"
                       />
-                      <span>Tindakan Yang Dibutuhkan:</span>
+                      <span>Tindakan Yang Dibutuhkan</span>
                     </div>
-                    <p className="font-semibold leading-relaxed">{room.urgentActionNeeded}</p>
+                    <p className="font-semibold leading-relaxed text-slate-900">{room.urgentActionNeeded}</p>
 
-                    <div className="mt-2.5 pt-2 border-t border-slate-200/60 text-[11px] leading-relaxed text-slate-700">
+                    <div className="mt-2.5 pt-2 border-t border-slate-300/70 text-xs leading-relaxed text-slate-800">
                       <span className="font-bold text-jih-blue">Kewenangan Mandiri: </span>
                       <span>{room.independentActionAllowed}</span>
                     </div>
                   </div>
 
                   {/* Status Keberadaan Dokter DPJP & Waktu Lapor */}
-                  <div className="mt-3 flex items-center justify-between text-[11px] text-slate-500">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <UserCheck className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                      <span className="truncate">
-                        {room.doctorInCharge ? `${room.doctorInCharge}:` : 'DPJP:'}
-                      </span>
-                      <span
-                        className={`font-semibold truncate ${
-                          room.doctorStatus.includes('Operasi') ||
-                          room.doctorStatus.includes('Visite') ||
-                          room.doctorStatus.includes('Poli')
-                            ? 'text-amber-800'
-                            : 'text-emerald-700'
-                        }`}
-                      >
-                        {room.doctorStatus}
+                  <div className="mt-3 flex items-center justify-between text-xs text-slate-700">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <UserCheck className="w-4 h-4 text-slate-600 shrink-0" aria-hidden="true" />
+                      <span className="truncate font-medium">
+                        {room.doctorInCharge ? `${room.doctorInCharge}:` : 'DPJP:'}{' '}
+                        <strong
+                          className={
+                            room.doctorStatus.includes('Operasi') ||
+                            room.doctorStatus.includes('Visite') ||
+                            room.doctorStatus.includes('Poli')
+                              ? 'text-amber-900'
+                              : 'text-emerald-800'
+                          }
+                        >
+                          {room.doctorStatus}
+                        </strong>
                       </span>
                     </div>
 
-                    <span className="flex items-center gap-1 shrink-0 ml-2 font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
-                      <Clock className="w-3 h-3 text-slate-500" aria-hidden="true" />
+                    <span className="flex items-center gap-1 shrink-0 ml-2 font-semibold text-slate-800 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">
+                      <Clock className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
                       {room.timeElapsedMinutes} mnt lalu
                     </span>
                   </div>
 
                   {/* Bar Batas Waktu Respon Keperawatan Mandiri */}
-                  <div className="mt-2 flex items-center justify-between text-[11px] px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200">
-                    <span className="text-slate-500 font-medium">Batas Tindakan Mandiri:</span>
+                  <div className="mt-2.5 flex items-center justify-between text-xs px-3 py-1.5 rounded-md bg-slate-50 border border-slate-200">
+                    <span className="text-slate-700 font-semibold">Batas Tindakan Mandiri:</span>
                     <span
                       className={`font-bold ${
                         isCritical
                           ? 'text-rose-700'
                           : isHigh
-                          ? 'text-orange-700'
+                          ? 'text-orange-800'
                           : isModerate
                           ? 'text-jih-blue'
-                          : 'text-emerald-700'
+                          : 'text-emerald-800'
                       }`}
                     >
                       {timeTarget.targetLabel}
@@ -702,27 +780,30 @@ export const WardMonitoringBoard: React.FC<WardMonitoringBoardProps> = ({
                 </div>
 
                 {/* Action Button Terintegrasi Jam & Target Waktu Tanggap */}
-                <div className="pt-3 mt-3 border-t border-slate-100 text-xs">
+                <div className="pt-3.5 mt-3.5 border-t border-slate-200 text-xs">
                   <button
-                    onClick={() => onOpenGuideline(room.scenarioId)}
-                    className={`w-full py-2.5 px-3 rounded-lg font-semibold text-white flex items-center justify-between gap-2 transition-all shadow-xs hover:shadow-sm ${
+                    onClick={() => {
+                      setSelectedRoomId(room.id);
+                      onOpenGuideline(room.scenarioId);
+                    }}
+                    className={`w-full py-2.5 px-3.5 rounded-lg font-bold text-white flex items-center justify-between gap-2 transition-all shadow-xs hover:shadow-sm ${
                       isCritical
-                        ? 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 ring-1 ring-rose-700/50'
+                        ? 'bg-rose-700 hover:bg-rose-800 active:bg-rose-900'
                         : isHigh
-                        ? 'bg-orange-600 hover:bg-orange-700 active:bg-orange-800 ring-1 ring-orange-700/50'
+                        ? 'bg-orange-700 hover:bg-orange-800 active:bg-orange-900'
                         : isModerate
-                        ? 'bg-jih-blue hover:bg-jih-blue-hover active:bg-blue-800 ring-1 ring-blue-700/50'
-                        : 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 ring-1 ring-emerald-700/50'
+                        ? 'bg-jih-blue hover:bg-jih-blue-hover active:bg-blue-900'
+                        : 'bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white/95 truncate">
-                      <Clock className="w-3.5 h-3.5 text-white/90 shrink-0" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white truncate">
+                      <Clock className="w-4 h-4 text-white shrink-0" aria-hidden="true" />
                       <span className="truncate">{timeTarget.buttonLabel}</span>
                     </span>
 
                     <span className="inline-flex items-center gap-1 text-xs font-bold shrink-0">
                       <span>{isNormal ? 'Lihat Observasi' : 'Tindakan & SBAR'}</span>
-                      <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                     </span>
                   </button>
                 </div>

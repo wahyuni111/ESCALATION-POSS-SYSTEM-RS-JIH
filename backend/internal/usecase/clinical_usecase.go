@@ -11,6 +11,9 @@ type ClinicalUsecase interface {
 	GetAllRooms() ([]domain.PatientRoom, error)
 	GetRoomByID(id string) (*domain.PatientRoom, error)
 	RemoveRoom(id string) error
+	ClearNormalRooms() (int, error)
+	ResetRoomStatus(id string) (*domain.PatientRoom, error)
+	ResetSystemData() error
 
 	GetAllScenarios() ([]domain.Scenario, error)
 	GetScenarioByID(id string) (*domain.Scenario, error)
@@ -42,6 +45,21 @@ func (u *clinicalUsecase) RemoveRoom(id string) error {
 		return errors.New("room id is required")
 	}
 	return u.repo.DeletePatientRoom(id)
+}
+
+func (u *clinicalUsecase) ClearNormalRooms() (int, error) {
+	return u.repo.ClearNormalRooms()
+}
+
+func (u *clinicalUsecase) ResetRoomStatus(id string) (*domain.PatientRoom, error) {
+	if id == "" {
+		return nil, errors.New("room id is required")
+	}
+	return u.repo.ResetRoomStatus(id)
+}
+
+func (u *clinicalUsecase) ResetSystemData() error {
+	return u.repo.ResetToSeed()
 }
 
 func (u *clinicalUsecase) GetAllScenarios() ([]domain.Scenario, error) {

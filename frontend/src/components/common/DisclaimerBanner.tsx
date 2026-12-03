@@ -15,9 +15,9 @@ export const DisclaimerBanner: React.FC<DisclaimerBannerProps> = ({ compact = fa
       <aside aria-label="Penafian status klinis prototype" className="bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-xs text-amber-900 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 truncate">
           <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
-          <span className="font-semibold text-amber-950">[Ilustrasi: Belum Divalidasi Klinis]</span>
+          <span className="font-semibold text-amber-950">[MIMIC-IV Demo + ML]</span>
           <span className="truncate text-amber-800">
-            Prototipe frontend CDS keperawatan RS JIH Purwokerto. Data bersifat fiktif & tidak terhubung ke SIMRS/alat lab.
+            Menampilkan pasien nyata dataset MIMIC-IV Demo v2.2 & prediksi HistGradientBoosting via Backend Golang (simulasi riset, bukan SIMRS rumah sakit).
           </span>
         </div>
         <button
@@ -41,14 +41,14 @@ export const DisclaimerBanner: React.FC<DisclaimerBannerProps> = ({ compact = fa
         <div className="flex-1 min-w-0 text-xs leading-relaxed">
           <div className="flex items-center gap-2 mb-1">
             <span className="font-bold text-amber-900 uppercase tracking-wide">
-              Pemberitahuan Lingkungan Prototipe
+              Lingkungan Simulasi Klinis & Integrasi Machine Learning
             </span>
             <span className="bg-amber-200/80 text-amber-900 font-semibold px-2 py-0.5 rounded text-[10px]">
-              Ilustrasi: Belum Divalidasi Klinis
+              MIMIC-IV Demo v2.2 + Backend Golang
             </span>
           </div>
           <p className="text-amber-900/90">
-            Sistem <strong>JIH CareGuide</strong> ini merupakan rancangan antarmuka awal untuk membantu perawat memahami klasifikasi risiko dan membaca panduan tindak lanjut dokter. Seluruh skenario, nilai laboratorium pemicu, dan parameter adalah data dummy fiktif. Tidak ada sambungan aktif ke SIMRS, instrumen LIS laboratorium, atau basis data rekam medis pasien riil.
+            Sistem <strong>JIH CareGuide</strong> memuat data pasien terde-identifikasi dari dataset publik <strong>MIMIC-IV Clinical Database Demo v2.2</strong> beserta hasil klasifikasi risiko model <strong>HistGradientBoosting (Tuned)</strong> yang dilayani oleh Backend Golang dan API Python ML. Seluruh tampilan digunakan untuk riset dan simulasi alur keperawatan, bukan pengganti keputusan DPJP atau integrasi SIMRS produksi.
           </p>
         </div>
         <button

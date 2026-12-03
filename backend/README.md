@@ -13,8 +13,9 @@ backend/
 │   └── api/
 │       └── main.go              # Entry point server HTTP (port 8080)
 ├── internal/
-│   ├── domain/                  # Entitas inti bisnis (PatientRoom, Scenario, Guideline, LabReport)
-│   ├── usecase/                 # Aturan bisnis & logika klinis (ClinicalUsecase, LabUsecase)
+│   ├── domain/                  # Entitas inti bisnis (PatientRoom, Scenario, Guideline, LabReport, MLPredictionResult)
+│   ├── mlclient/                # HTTP Client ke Python ML Inference Service (:8000)
+│   ├── usecase/                 # Aturan bisnis, pemanggilan ML + Fallback Rule RS JIH
 │   ├── repository/              # Akses data (In-Memory Repository / Supabase Gateway)
 │   └── delivery/
 │       └── http/                # REST HTTP Handlers, Routers & Middleware (CORS & Logging)
@@ -25,21 +26,21 @@ backend/
 
 ---
 
-## 2. Cara Menjalankan Backend di Windows
+## 2. Menjalankan Backend + Layanan ML Python
 
-Buka terminal PowerShell pada direktori proyek:
+Jalankan **Layanan ML Python** terlebih dahulu agar prediksi otomatis memakai model terlatih (`HistGradientBoosting (Tuned)`), lalu jalankan server Golang:
 
 ```powershell
-cd e:\JIH\backend
-go run cmd/api/main.go
-```
+# Terminal 1 (Layanan ML Python di :8000)
+npm run ml
 
-Atau dari root folder `e:\JIH`:
-```powershell
+# Terminal 2 (Server Golang di :8080)
 npm run backend
 ```
 
-Server akan aktif di:
+*(Catatan: Jika layanan ML di port `8000` sedang mati, backend Golang tetap berjalan aman menggunakan fallback clinical rules RS JIH).*
+
+Server Golang akan aktif di:
 `http://localhost:8080`
 
 ---
@@ -48,11 +49,12 @@ Server akan aktif di:
 
 | Method | Endpoint | Deskripsi |
 |---|---|---|
-| `GET` | `/api/v1/health` | Health check status server |
+| `GET` | `/api/v1/health` | Health check status server + status koneksi ke ML API |
+| `POST` | `/api/v1/predict` | Prediksi Risk Level (1-4), confidence, & rekomendasi SBAR via model ML |
 | `GET` | `/api/v1/rooms` | Mengambil seluruh kamar pasien aktif di bangsal |
 | `GET` | `/api/v1/rooms/{id}` | Mengambil data kamar pasien spesifik |
 | `DELETE` | `/api/v1/rooms/{id}` | Menghapus status kamar (pasien stabil / pulang) |
 | `GET` | `/api/v1/scenarios` | Mengambil katalog skenario klinis |
 | `GET` | `/api/v1/guidelines?scenarioId=sc-01` | Mengambil panduan tindakan mandiri & SBAR |
-| `POST` | `/api/v1/lab/dispatch` | Diseminasi nilai kritis dari analis lab ke bangsal |
+| `POST` | `/api/v1/lab/dispatch` | Diseminasi nilai kritis (disertai prediksi ML otomatis) ke bangsal |
 | `GET` | `/api/v1/lab/dispatch` | Rekapitulasi log pelaporan nilai kritis |

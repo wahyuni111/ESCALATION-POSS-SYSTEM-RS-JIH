@@ -1,7 +1,11 @@
 package repository
 
 import (
+	"encoding/json"
 	"errors"
+	"log"
+	"os"
+	"sort"
 	"sync"
 
 	"jih-careguide/backend/internal/domain"
@@ -12,6 +16,8 @@ type ClinicalRepository interface {
 	GetPatientRoomByID(id string) (*domain.PatientRoom, error)
 	SavePatientRoom(room domain.PatientRoom) error
 	DeletePatientRoom(id string) error
+	ClearNormalRooms() (int, error)
+	ResetRoomStatus(id string) (*domain.PatientRoom, error)
 
 	GetScenarios() ([]domain.Scenario, error)
 	GetScenarioByID(id string) (*domain.Scenario, error)
@@ -20,6 +26,15 @@ type ClinicalRepository interface {
 
 	GetLabReports() ([]domain.LabReport, error)
 	SaveLabReport(report domain.LabReport) error
+	DeleteLabReport(id string, resetRoom bool) error
+	ResetToSeed() error
+}
+
+type mimicDashboardSeed struct {
+	Source     string               `json:"source"`
+	Model      string               `json:"model"`
+	Rooms      []domain.PatientRoom `json:"rooms"`
+	LabRecords []domain.LabReport   `json:"labRecords"`
 }
 
 type inMemoryRepository struct {
@@ -42,43 +57,9 @@ func NewInMemoryRepository() ClinicalRepository {
 }
 
 func (r *inMemoryRepository) seedInitialData() {
-	// 1. Initial Rooms
-	r.rooms["room-tulip-302"] = domain.PatientRoom{
-		ID:                       "room-tulip-302",
-		RoomNumber:               "Kamar Tulip 302",
-		WardName:                 "Bangsal Tulip (Kelas VIP)",
-		PatientInitials:          "Tn. S.W.",
-		AgeGender:                "58 th / L",
-		CurrentDiagnosis:         "Post-Op Laparatomi H+1 dengan Aritmia Ventrikel",
-		ScenarioID:               "sc-01",
-		RiskLevel:                domain.RiskLevelCritical,
-		CriticalFlag:             "PO2 42 mm Hg (AGD Kritis Arteri) + Kalium 2.1 mEq/L",
-		UrgentActionNeeded:       "Henti Jantung / Desaturasi Letal: RJP/CPR Kualitas Tinggi & NRM 15 Lpm",
-		DoctorStatus:             "Sedang Tindakan Operasi",
-		IndependentActionAllowed: "Diizinkan Mandiri: Lakukan Kompresi Dada (CPR) Kualitas Tinggi Segera & Aktifkan Code Blue",
-		TimeElapsedMinutes:       2,
-		NoLab:                    "I-LAB-202502000623",
-		AssignedNurse:            "Ns. Uji Prihatiningsih, S.Kep",
-		ReportedAt:               "12/03/2025 12:14:22",
-	}
-
-	r.rooms["room-tulip-306"] = domain.PatientRoom{
-		ID:                       "room-tulip-306",
-		RoomNumber:               "Kamar Tulip 306",
-		WardName:                 "Bangsal Tulip (Kelas VIP)",
-		PatientInitials:          "Ny. R.A.",
-		AgeGender:                "62 th / P",
-		CurrentDiagnosis:         "Diabetes Melitus Tipe 2 dengan Ketoasidosis Diabetik (KAD)",
-		ScenarioID:               "sc-02",
-		RiskLevel:                domain.RiskLevelHigh,
-		CriticalFlag:             "Glukosa Sewaktu 831.36 mg/dL (Krisis Ekstrim)",
-		UrgentActionNeeded:       "Krisis Hiperglikemia: Evaluasi Turgor Kulit, Mulai Hidrasi IV Kristaloid",
-		DoctorStatus:             "Visite Ruang Lain",
-		IndependentActionAllowed: "Diizinkan Mandiri: Pasang IV Bore Besar, Guyur Cairan NaCl 0.9% 1000 mL dalam 1 Jam",
-		TimeElapsedMinutes:       7,
-		NoLab:                    "I-LAB-202504000360",
-		AssignedNurse:            "Ns. Diah Kartika, AMK",
-		ReportedAt:               "19/04/2025 07:15:30",
+	// 1. Muat kasus pasien nyata MIMIC-IV Demo + hasil prediksi ML (tanpa seed dummy)
+	if err := r.loadMimicDashboardSeed(); err != nil {
+		log.Printf("[WARN] Gagal memuat dataset MIMIC-IV dashboard seed: %v", err)
 	}
 
 	// 2. Scenarios
@@ -172,6 +153,51 @@ func (r *inMemoryRepository) seedInitialData() {
 	}
 }
 
+func resolveMimicSeedPath() string {
+	if envPath := os.Getenv("MIMIC_DASHBOARD_SEED"); envPath != "" {
+		if _, err := os.Stat(envPath); err == nil {
+			return envPath
+		}
+	}
+
+	candidates := []string{
+		"data/datasets/mimic_dashboard_cases.json",
+		"../data/datasets/mimic_dashboard_cases.json",
+		"../../data/datasets/mimic_dashboard_cases.json",
+		"../../../data/datasets/mimic_dashboard_cases.json",
+		"../../../../data/datasets/mimic_dashboard_cases.json",
+	}
+	for _, candidate := range candidates {
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
+	}
+	return ""
+}
+
+func (r *inMemoryRepository) loadMimicDashboardSeed() error {
+	seedPath := resolveMimicSeedPath()
+	if seedPath == "" {
+		return errors.New("file mimic_dashboard_cases.json tidak ditemukan")
+	}
+
+	raw, err := os.ReadFile(seedPath)
+	if err != nil {
+		return err
+	}
+
+	var payload mimicDashboardSeed
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return err
+	}
+
+	for _, room := range payload.Rooms {
+		r.rooms[room.ID] = room
+	}
+	r.labReports = append([]domain.LabReport(nil), payload.LabRecords...)
+	return nil
+}
+
 func (r *inMemoryRepository) GetPatientRooms() ([]domain.PatientRoom, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -179,6 +205,15 @@ func (r *inMemoryRepository) GetPatientRooms() ([]domain.PatientRoom, error) {
 	for _, room := range r.rooms {
 		list = append(list, room)
 	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].RiskLevel != list[j].RiskLevel {
+			return list[i].RiskLevel > list[j].RiskLevel
+		}
+		if list[i].TimeElapsedMinutes != list[j].TimeElapsedMinutes {
+			return list[i].TimeElapsedMinutes < list[j].TimeElapsedMinutes
+		}
+		return list[i].ID < list[j].ID
+	})
 	return list, nil
 }
 
@@ -204,6 +239,36 @@ func (r *inMemoryRepository) DeletePatientRoom(id string) error {
 	defer r.mu.Unlock()
 	delete(r.rooms, id)
 	return nil
+}
+
+func (r *inMemoryRepository) ClearNormalRooms() (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	removed := 0
+	for id, room := range r.rooms {
+		if room.RiskLevel == domain.RiskLevelLow {
+			delete(r.rooms, id)
+			removed++
+		}
+	}
+	return removed, nil
+}
+
+func (r *inMemoryRepository) ResetRoomStatus(id string) (*domain.PatientRoom, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	room, exists := r.rooms[id]
+	if !exists {
+		return nil, errors.New("room not found")
+	}
+
+	room.RiskLevel = domain.RiskLevelLow
+	room.CriticalFlag = "Tanda Vital & Hasil Lab Terpantau Normal Pasca-Evaluasi"
+	room.UrgentActionNeeded = "Monitoring Rutin Terjadwal Tiap 8 Jam per Shift"
+	room.IndependentActionAllowed = "Diizinkan Mandiri: Observasi Keperawatan Standar, Edukasi Asupan Hidrasi Oral, Pencatatan Rekam Medis"
+	room.TimeElapsedMinutes = 1
+	r.rooms[id] = room
+	return &room, nil
 }
 
 func (r *inMemoryRepository) GetScenarios() ([]domain.Scenario, error) {
@@ -250,5 +315,40 @@ func (r *inMemoryRepository) SaveLabReport(report domain.LabReport) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.labReports = append([]domain.LabReport{report}, r.labReports...)
+	return nil
+}
+
+func (r *inMemoryRepository) DeleteLabReport(id string, resetRoom bool) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	idx := -1
+	var targetRoomID string
+	for i, rep := range r.labReports {
+		if rep.ID == id {
+			idx = i
+			targetRoomID = rep.PatientRoomID
+			break
+		}
+	}
+	if idx == -1 {
+		return errors.New("lab report not found")
+	}
+
+	r.labReports = append(r.labReports[:idx], r.labReports[idx+1:]...)
+	if resetRoom && targetRoomID != "" {
+		delete(r.rooms, targetRoomID)
+	}
+	return nil
+}
+
+func (r *inMemoryRepository) ResetToSeed() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.rooms = make(map[string]domain.PatientRoom)
+	r.scenarios = make(map[string]domain.Scenario)
+	r.guidelines = make(map[string]domain.GuidelineDetail)
+	r.labReports = make([]domain.LabReport, 0)
+	r.seedInitialData()
 	return nil
 }

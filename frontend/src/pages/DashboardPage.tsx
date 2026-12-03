@@ -4,9 +4,13 @@ import {
   ArrowRight,
   ShieldCheck,
   ChevronRight,
-  FlaskConical
+  FlaskConical,
+  RefreshCw,
+  AlertTriangle,
+  Cpu
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useClinical } from '../context/ClinicalContext';
 import { DUMMY_SCENARIOS } from '../data/dummyScenarios';
 import { WardMonitoringBoard } from '../components/ward/WardMonitoringBoard';
 import { RiskBadge } from '../components/common/RiskBadge';
@@ -22,6 +26,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onSelectScenario
 }) => {
   const { currentUser } = useAuth();
+  const { isLoading, backendConnected, mlConnected, backendError, refreshData } = useClinical();
 
   const handleOpenGuideline = (scenarioId: string) => {
     onSelectScenario(scenarioId);
@@ -30,27 +35,81 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Header Info Bangsal */}
+      {/* Header Info Bangsal & Status Backend */}
       <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-base sm:text-lg font-bold text-slate-900">
+          <h1 className="text-base sm:text-lg font-bold text-slate-950">
             Papan Pemantauan Pasien Bangsal
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Petugas: <span className="font-semibold text-slate-800">{currentUser?.name}</span> • <span className="text-slate-600">{currentUser?.ward}</span> ({currentUser?.shift})
+          <p className="text-xs sm:text-sm text-slate-700 mt-0.5">
+            Petugas: <span className="font-bold text-slate-950">{currentUser?.name}</span> • <span className="text-slate-700">{currentUser?.ward}</span> ({currentUser?.shift})
           </p>
         </div>
 
-        {currentUser?.roleType === 'laboran' && (
-          <button
-            onClick={() => onNavigate('lab-input')}
-            className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors self-start sm:self-auto shrink-0 shadow-xs"
+        <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+              backendConnected && mlConnected
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : backendConnected
+                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                : 'bg-rose-50 text-rose-800 border-rose-200'
+            }`}
           >
-            <FlaskConical className="w-4 h-4" aria-hidden="true" />
-            <span>Entri Nilai Kritis (LIS)</span>
+            <Cpu className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>
+              {isLoading
+                ? 'Menghubungkan Backend...'
+                : backendConnected && mlConnected
+                ? 'MIMIC-IV Live • Backend Go & ML Aktif'
+                : backendConnected
+                ? 'MIMIC-IV Live • Backend Go (ML Offline)'
+                : 'Backend Golang Offline'}
+            </span>
+          </span>
+
+          <button
+            type="button"
+            onClick={() => void refreshData()}
+            disabled={isLoading}
+            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 border border-slate-300 transition-colors disabled:opacity-60"
+            title="Muat ulang data pasien MIMIC-IV & hasil ML dari backend Golang"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>Muat Ulang</span>
           </button>
-        )}
+
+          {currentUser?.roleType === 'laboran' && (
+            <button
+              onClick={() => onNavigate('lab-input')}
+              className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 shadow-xs"
+            >
+              <FlaskConical className="w-4 h-4" aria-hidden="true" />
+              <span>Entri Nilai Kritis (LIS)</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Peringatan Eksplisit Bila Backend Golang Belum Jalan */}
+      {backendError && (
+        <div className="bg-rose-50 border border-rose-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-rose-950">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="font-bold">Koneksi Data Pasien MIMIC-IV Terputus</p>
+              <p className="text-rose-800 leading-relaxed">{backendError}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refreshData()}
+            className="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold shrink-0 self-start sm:self-center transition-colors"
+          >
+            Coba Hubungkan Ulang
+          </button>
+        </div>
+      )}
 
       {/* 1. VISUALISASI RUANG JAGA BANGSAL & POLI (Ward Action Board) */}
       <WardMonitoringBoard

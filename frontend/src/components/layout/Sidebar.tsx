@@ -9,10 +9,12 @@ import {
   ChevronLeft,
   ChevronRight,
   BedDouble,
-  ShieldAlert
+  ShieldAlert,
+  Cpu
 } from 'lucide-react';
 import { HospitalLogo } from '../common/HospitalLogo';
 import { useAuth } from '../../context/AuthContext';
+import { useClinical } from '../../context/ClinicalContext';
 
 export type PageId =
   | 'dashboard'
@@ -47,24 +49,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapse
 }) => {
   const { currentUser, logout } = useAuth();
+  const { rooms } = useClinical();
 
   const isLaboran = currentUser?.roleType === 'laboran';
+  const roomBadge = rooms.length > 0 ? `${rooms.length} Ruang` : '0 Ruang';
 
   const laboranNavItems: NavItem[] = [
     {
-      id: 'dashboard',
-      label: 'Dashboard Klinis',
-      sublabel: 'Peta Ruang & Skenario Aktif',
-      icon: LayoutDashboard,
-      badge: '6 Ruang'
-    },
-    {
       id: 'lab-input',
       label: 'Input Hasil Lab (LIS)',
-      sublabel: 'Diseminasi Nilai Kritis',
+      sublabel: 'Entri & Diseminasi Kritis',
       icon: FlaskConical,
-      badge: 'Role Anda',
+      badge: 'Utama',
       highlight: true
+    },
+    {
+      id: 'dashboard',
+      label: 'Dashboard Bangsal',
+      sublabel: 'Pantau Ruang & Pasien',
+      icon: LayoutDashboard,
+      badge: roomBadge
+    },
+    {
+      id: 'model-manager',
+      label: 'Evaluasi Model ML',
+      sublabel: 'Performa & Validasi CV',
+      icon: Cpu
     }
   ];
 
@@ -72,14 +82,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       id: 'dashboard',
       label: 'Dashboard Klinis',
-      sublabel: 'Peta Ruang & Skenario Aktif',
+      sublabel: 'Peta Ruang & Prioritas',
       icon: LayoutDashboard,
-      badge: '6 Ruang'
+      badge: roomBadge
     },
     {
       id: 'search',
       label: 'Pencarian Skenario',
-      sublabel: 'Pemeriksaan & Ambang Lab',
+      sublabel: 'Ambang Lab & Protokol',
       icon: Search
     },
     {
@@ -90,9 +100,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
       highlight: true
     },
     {
+      id: 'model-manager',
+      label: 'Evaluasi Model ML',
+      sublabel: 'Performa & Validasi CV',
+      icon: Cpu
+    },
+    {
       id: 'settings',
       label: 'Pengaturan & Audit',
-      sublabel: 'Jejak Baca & Preferensi',
+      sublabel: 'Tampilan & Jejak Baca',
       icon: Settings
     }
   ];
@@ -159,13 +175,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       {/* Navigation Items */}
-      <nav className="flex-1 py-4 px-2 space-y-1 overflow-y-auto">
-        <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+      <nav className="flex-1 py-4 px-2 space-y-1.5 overflow-y-auto">
+        <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-blue-200">
           {!collapsed
             ? currentUser?.roleType === 'laboran'
               ? 'Menu Petugas Laborat (LIS)'
               : 'Menu Utama Keperawatan'
-            : '•'}
+            : 'MENU'}
         </div>
 
         {navItems.map((item) => {
@@ -179,30 +195,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all group ${
                 isActive
                   ? 'bg-jih-blue text-white shadow-sm font-semibold'
-                  : 'text-slate-300 hover:bg-jih-navy-light hover:text-white font-medium'
+                  : 'text-slate-100 hover:bg-jih-navy-light hover:text-white font-medium'
               }`}
               title={collapsed ? `${item.label} (${item.sublabel})` : undefined}
             >
               <Icon
                 className={`w-5 h-5 shrink-0 transition-colors ${
-                  isActive ? 'text-blue-300' : 'text-slate-400 group-hover:text-blue-300'
+                  isActive ? 'text-white' : 'text-blue-200 group-hover:text-white'
                 }`}
               />
 
               {!collapsed && (
-                <div className="flex-1 min-w-0 flex items-center justify-between">
+                <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs truncate flex items-center gap-1.5">
+                    <div className="text-[13px] leading-tight truncate flex items-center gap-1.5">
                       <span>{item.label}</span>
-                      {item.isPrototype && (
-                        <span className="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1 rounded">
-                          UI Mock
-                        </span>
-                      )}
                     </div>
                     <div
-                      className={`text-[10px] truncate ${
-                        isActive ? 'text-blue-200' : 'text-slate-400 group-hover:text-slate-300'
+                      className={`text-[11px] leading-tight mt-0.5 truncate ${
+                        isActive ? 'text-blue-100' : 'text-slate-300 group-hover:text-slate-100'
                       }`}
                     >
                       {item.sublabel}
@@ -210,7 +221,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </div>
 
                   {item.badge && (
-                    <span className="text-[10px] bg-jih-navy-dark text-blue-300 px-1.5 py-0.5 rounded border border-blue-900/50">
+                    <span className="text-[11px] font-semibold bg-jih-navy-dark text-blue-100 px-2 py-0.5 rounded border border-blue-700/60 shrink-0">
                       {item.badge}
                     </span>
                   )}
@@ -224,22 +235,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Footer Nav & Logout Demo */}
       <div className="p-3 border-t border-jih-navy-light/60 bg-jih-navy-dark/70 space-y-2">
         {!collapsed && (
-          <div className="bg-jih-navy-light/40 border border-jih-blue-subtle/20 rounded p-2 text-[10px] text-blue-200/80 leading-tight">
-            <div className="flex items-center gap-1 font-semibold text-white mb-0.5">
-              <ShieldAlert className="w-3 h-3 text-amber-400" />
+          <div className="bg-jih-navy-light/40 border border-jih-blue-subtle/30 rounded-lg p-2.5 text-[11px] text-slate-200 leading-relaxed">
+            <div className="flex items-center gap-1.5 font-semibold text-white mb-0.5">
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-300 shrink-0" />
               <span>Standar RS JIH</span>
             </div>
-            <span>Eskalasi keperawatan mandiri disahkan Komite Medik.</span>
+            <span>Eskalasi mandiri mengacu protokol Komite Medik.</span>
           </div>
         )}
 
         <button
           onClick={logout}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-rose-300 hover:bg-rose-950/40 hover:text-rose-200 transition-colors text-xs font-medium"
-          title="Keluar dari sesi demo"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-rose-200 hover:bg-rose-950/60 hover:text-white transition-colors text-xs font-semibold"
+          title="Keluar atau ganti akun peran"
         >
-          <LogOut className="w-4 h-4 shrink-0 text-rose-400" />
-          {!collapsed && <span>Ganti Akun Demo</span>}
+          <LogOut className="w-4 h-4 shrink-0 text-rose-300" />
+          {!collapsed && <span>Ganti Akun Peran</span>}
         </button>
       </div>
     </aside>

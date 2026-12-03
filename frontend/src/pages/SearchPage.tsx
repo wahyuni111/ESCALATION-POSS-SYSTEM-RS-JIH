@@ -235,23 +235,23 @@ export const SearchPage: React.FC<SearchPageProps> = ({
               key={sc.id}
               className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 hover:border-slate-300 hover:shadow-xs transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
             >
-              <div className="space-y-1.5 min-w-0 flex-1">
+              <div className="space-y-2 min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-[10px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
+                  <span className="font-mono text-xs font-bold bg-slate-100 text-slate-800 px-2 py-0.5 rounded border border-slate-300">
                     {sc.code}
                   </span>
                   <RiskBadge level={sc.riskLevel} size="sm" />
-                  <span className="text-[11px] font-medium text-slate-500">
+                  <span className="text-xs font-semibold text-slate-700">
                     {sc.department} • {sc.category}
                   </span>
                 </div>
 
-                <h3 className="font-bold text-sm sm:text-base text-slate-900 leading-snug">
+                <h3 className="font-bold text-base text-slate-950 leading-snug">
                   {sc.title}
                 </h3>
 
                 <div
-                  className={`text-xs font-semibold rounded-md px-2.5 py-1 inline-block max-w-full truncate border ${
+                  className={`text-xs sm:text-sm font-semibold rounded-md px-3 py-1.5 inline-block max-w-full border ${
                     sc.riskLevel === 4
                       ? 'text-rose-950 bg-rose-50/80 border-rose-200'
                       : sc.riskLevel === 3
@@ -269,12 +269,12 @@ export const SearchPage: React.FC<SearchPageProps> = ({
                   {sc.criticalLabTrigger}
                 </div>
 
-                <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
                   {sc.summary}
                 </p>
 
-                <div className="text-[11px] text-slate-500 flex items-center gap-3 pt-1">
-                  <span>DPJP Pengesah: <strong>{sc.doctorInCharge}</strong></span>
+                <div className="text-xs text-slate-700 flex items-center gap-3 pt-1 flex-wrap">
+                  <span>DPJP Pengesah: <strong className="text-slate-900">{sc.doctorInCharge}</strong></span>
                   <span>•</span>
                   <span>Ref: {sc.documentRef}</span>
                 </div>

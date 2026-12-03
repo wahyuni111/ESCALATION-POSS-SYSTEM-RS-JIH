@@ -9,7 +9,8 @@ import {
   AlertTriangle,
   ShieldAlert,
   ArrowRight,
-  ExternalLink
+  ExternalLink,
+  Type
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useClinical } from '../../context/ClinicalContext';
@@ -29,7 +30,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleMobileMenu
 }) => {
   const { currentUser, switchShift } = useAuth();
-  const { rooms } = useClinical();
+  const { rooms, uiPrefs, updateUiPrefs, setSelectedRoomId } = useClinical();
 
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [filterTab, setFilterTab] = useState<'all' | 'critical'>('all');
@@ -85,8 +86,8 @@ export const Header: React.FC<HeaderProps> = ({
       subtitle: 'Protokol Keperawatan Saat Dokter Berhalangan & Komunikasi SBAR'
     },
     'model-manager': {
-      title: 'Panel Pengelola Data & Model (Prototype UI)',
-      subtitle: 'Eksplorasi Konfigurasi Ambang Batas Model CDS RS JIH'
+      title: 'Evaluasi & Arsitektur Model ML',
+      subtitle: 'Performa HistGradientBoosting (Tuned), 5-Fold CV & Hyperparameter'
     },
     settings: {
       title: 'Pengaturan Tampilan & Log Audit',
@@ -99,8 +100,9 @@ export const Header: React.FC<HeaderProps> = ({
     subtitle: 'Clinical Decision Support for Nurses'
   };
 
-  const handleOpenNotificationItem = (scenarioId: string) => {
+  const handleOpenNotificationItem = (scenarioId: string, roomId: string) => {
     setIsNotificationOpen(false);
+    setSelectedRoomId(roomId);
     if (onSelectScenario) {
       onSelectScenario(scenarioId);
     }
@@ -129,22 +131,41 @@ export const Header: React.FC<HeaderProps> = ({
               RS JIH PWT
             </span>
           </div>
-          <p className="text-[11px] text-slate-500 truncate hidden md:block">
+          <p className="text-xs text-slate-600 truncate hidden md:block">
             {currentInfo.subtitle}
           </p>
         </div>
       </div>
 
-      {/* Kanan: Pencarian Cepat, Shift Switcher, Notifikasi Alert, & Profil */}
+      {/* Kanan: Pencarian Cepat, Ukuran Teks, Shift Switcher, Notifikasi Alert, & Profil */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Tombol Toggle Keterbacaan Teks Besar */}
+        <button
+          type="button"
+          onClick={() =>
+            updateUiPrefs({
+              fontSize: uiPrefs.fontSize === 'large' ? 'standard' : 'large'
+            })
+          }
+          className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+            uiPrefs.fontSize === 'large'
+              ? 'bg-jih-navy text-white border-jih-navy'
+              : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+          }`}
+          title="Perbesar seluruh ukuran huruf agar lebih mudah dibaca"
+        >
+          <Type className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{uiPrefs.fontSize === 'large' ? 'Teks Besar: Aktif' : 'Teks Besar'}</span>
+        </button>
+
         {/* Tombol Pencarian Cepat (Khusus Perawat) */}
         {currentPage !== 'search' && currentUser?.roleType !== 'laboran' && (
           <button
             onClick={() => onNavigate('search')}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-500 hover:bg-white hover:text-slate-800 hover:border-slate-300 transition-colors text-xs"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-slate-700 hover:bg-white hover:text-slate-900 hover:border-slate-400 transition-colors text-xs font-medium"
             title="Buka pencarian skenario & nilai lab kritis"
           >
-            <Search className="w-3.5 h-3.5 text-slate-400" />
+            <Search className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
             <span className="hidden sm:inline">Cari Skenario / Lab...</span>
           </button>
         )}
@@ -256,7 +277,7 @@ export const Header: React.FC<HeaderProps> = ({
                     return (
                       <div
                         key={room.id}
-                        onClick={() => handleOpenNotificationItem(room.scenarioId)}
+                        onClick={() => handleOpenNotificationItem(room.scenarioId, room.id)}
                         className={`p-3.5 transition-colors cursor-pointer hover:bg-slate-50 flex items-start gap-3 ${
                           isCritical ? 'bg-rose-50/20' : ''
                         }`}
@@ -354,10 +375,10 @@ export const Header: React.FC<HeaderProps> = ({
                 .join('')}
             </div>
             <div className="hidden xl:block leading-tight text-left">
-              <p className="text-xs font-bold text-slate-800 truncate max-w-[130px]">
+              <p className="text-xs font-bold text-slate-900 truncate max-w-[140px]">
                 {currentUser.name}
               </p>
-              <p className="text-[10px] text-slate-500 truncate max-w-[130px]">
+              <p className="text-[11px] text-slate-600 truncate max-w-[140px]">
                 {currentUser.role}
               </p>
             </div>

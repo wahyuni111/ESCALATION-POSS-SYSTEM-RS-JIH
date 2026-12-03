@@ -1,222 +1,266 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Cpu,
-  Upload,
+  CheckCircle2,
   Sliders,
-  Database,
-  ShieldAlert
+  BarChart3,
+  RefreshCw,
+  AlertTriangle
 } from 'lucide-react';
-import { DUMMY_CLINICAL_MODELS } from '../data/dummyAudit';
-import { ClinicalModelMeta } from '../types/clinical';
+import { useClinical } from '../context/ClinicalContext';
+
+const formatPct = (val?: number) => {
+  if (typeof val !== 'number' || Number.isNaN(val)) return '-';
+  return `${(val * 100).toFixed(2)}%`;
+};
 
 export const ModelManagerPage: React.FC = () => {
-  const [selectedModel, setSelectedModel] = useState<ClinicalModelMeta>(
-    DUMMY_CLINICAL_MODELS[0]
-  );
-  const [thresholdSlider, setThresholdSlider] = useState<number>(75);
-  const [uploadFeedback, setUploadFeedback] = useState<string | null>(null);
+  const { mlMetrics, mlConnected, backendConnected, isLoading, refreshData } = useClinical();
 
-  const handleSimulateUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const fileName = e.target.files[0].name;
-      setUploadFeedback(`Simulasi: Berkas "${fileName}" diterima di layer antarmuka. (Catatan: Pengunggahan ke storage cloud/server dinonaktifkan pada tahap prototype frontend)`);
-      setTimeout(() => setUploadFeedback(null), 6000);
-    }
-  };
+  const holdoutList = mlMetrics?.holdout_comparison || [];
+  const tunedMetrics = holdoutList[holdoutList.length - 1];
+  const cvSummary = mlMetrics?.five_fold_cv_summary || [];
+  const bestParams = mlMetrics?.best_hyperparameters || {};
 
   return (
     <div className="space-y-6">
-      {/* Disclaimer Wajib: Mockup UI Prototype */}
-      <div className="bg-amber-50 border-2 border-amber-300 rounded-xl p-4 sm:p-5 text-amber-950 shadow-xs">
-        <div className="flex items-start gap-3">
-          <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
-          <div className="space-y-1 text-xs sm:text-sm">
-            <h3 className="font-bold uppercase tracking-wider text-amber-900">
-              Mockup Antarmuka Pengujian (Prototype UI Only)
-            </h3>
-            <p className="leading-relaxed text-amber-900/90">
-              Panel pengelola model ini merupakan <strong>representasi visual tata kelola AI/CDS</strong> untuk RS JIH Purwokerto. Fitur unggah dataset, pelatihan otomatis (*machine learning training*), dan komputasi inferensi belum aktif serta tidak terhubung ke kluster komputasi rumah sakit. Seluruh metrik akurasi di bawah ini adalah data simulasi fiktif untuk ilustrasi antarmuka.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Header Panel Model */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Cpu className="w-5 h-5 text-jih-blue" />
+      {/* Header Panel Evaluasi Model ML */}
+      <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Cpu className="w-5 h-5 text-jih-blue shrink-0" aria-hidden="true" />
             <h2 className="text-base sm:text-lg font-bold text-jih-navy">
-              Panel Tata Kelola Model Pendukung Keputusan Klinis (CDSS)
+              Evaluasi & Validasi Model Machine Learning Klinis
             </h2>
+            <span
+              className={`text-xs font-semibold px-2.5 py-0.5 rounded-md border ${
+                mlConnected
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              }`}
+            >
+              {mlConnected ? 'ML Inference API (:8000) Aktif' : 'Data Laporan Tersimpan (.json)'}
+            </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Rancangan antarmuka peninjauan versi algoritma klasifikasi risiko dan parameter ambang batas keputusan keperawatan.
+          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Model produksi aktif: <strong className="text-slate-900">{mlMetrics?.selected_production_model || 'HistGradientBoosting (Tuned)'}</strong> • Dilatih dari dataset publik <strong>MIMIC-IV Demo v2.2</strong> (3.011 episode dari 100 pasien unik, 24 fitur klinis murni, split berbasis <code className="font-mono bg-slate-100 px-1 rounded">subject_id</code>).
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start md:self-auto">
-          <span className="text-xs font-semibold text-slate-600">Model Aktif:</span>
-          <select
-            value={selectedModel.id}
-            onChange={(e) => {
-              const m = DUMMY_CLINICAL_MODELS.find((item) => item.id === e.target.value);
-              if (m) setSelectedModel(m);
-            }}
-            className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-800 outline-none"
-          >
-            {DUMMY_CLINICAL_MODELS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} ({m.version})
-              </option>
+        <button
+          type="button"
+          onClick={() => void refreshData()}
+          disabled={isLoading}
+          className="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 self-start md:self-auto shrink-0 transition-colors"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <span>Muat Ulang Metrik</span>
+        </button>
+      </div>
+
+      {!backendConnected && !mlMetrics && (
+        <div className="bg-rose-50 border border-rose-300 rounded-xl p-4 text-xs sm:text-sm text-rose-950 flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <p className="font-bold">Laporan Metrik Belum Terjangkau</p>
+            <p className="text-rose-800 mt-0.5">
+              Aktifkan terminal <code className="font-mono bg-rose-100 px-1.5 py-0.5 rounded">npm run ml</code> dan <code className="font-mono bg-rose-100 px-1.5 py-0.5 rounded">npm run backend</code> untuk mengambil metrik langsung dari model ML.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Metrik Uji Holdout Model Terpilih */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+          <div className="text-xs font-bold text-slate-600 mb-1">
+            Akurasi Data Uji (Holdout 599)
+          </div>
+          <div className="text-2xl font-bold text-slate-950">
+            {formatPct(tunedMetrics?.accuracy)}
+          </div>
+          <p className="text-xs text-slate-600 mt-1.5 leading-snug">
+            Proporsi seluruh prediksi level 1 s.d. 4 yang tepat pada pasien uji yang belum pernah dilihat model.
+          </p>
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+          <div className="text-xs font-bold text-slate-600 mb-1">
+            Macro F1-Score (Holdout)
+          </div>
+          <div className="text-2xl font-bold text-jih-blue">
+            {formatPct(tunedMetrics?.macro_f1)}
+          </div>
+          <p className="text-xs text-slate-600 mt-1.5 leading-snug">
+            Rata-rata berimbang F1 across semua 4 level risiko agar kelas minoritas tetap bobotnya setara.
+          </p>
+        </div>
+
+        <div className="bg-white rounded-xl border border-rose-200 bg-rose-50/30 p-4 shadow-xs">
+          <div className="text-xs font-bold text-rose-900 mb-1">
+            Recall Level 4 (Kasus Kritis)
+          </div>
+          <div className="text-2xl font-bold text-rose-700">
+            {formatPct(tunedMetrics?.recall_level_4)}
+          </div>
+          <p className="text-xs text-rose-900 mt-1.5 leading-snug">
+            Kemampuan menangkap kasus mengancam nyawa (target &lt; 5 menit) tanpa terlewat ke level bawah.
+          </p>
+        </div>
+
+        <div className="bg-white rounded-xl border border-orange-200 bg-orange-50/30 p-4 shadow-xs">
+          <div className="text-xs font-bold text-orange-950 mb-1">
+            Recall Level 3 (Risiko Tinggi)
+          </div>
+          <div className="text-2xl font-bold text-orange-700">
+            {formatPct(tunedMetrics?.recall_level_3)}
+          </div>
+          <p className="text-xs text-orange-950 mt-1.5 leading-snug">
+            Deteksi kasus siaga eskalasi &lt; 15 menit (hiperglikemia berat, trombositopenia, laktat tinggi).
+          </p>
+        </div>
+      </div>
+
+      {/* Tabel 5-Fold Cross-Validation 4 Algoritma */}
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-jih-blue shrink-0" aria-hidden="true" />
+            <h3 className="text-sm sm:text-base font-bold text-jih-navy">
+              Perbandingan 4 Algoritma Klasifikasi (5-Fold StratifiedGroupKFold Cross-Validation)
+            </h3>
+          </div>
+          <p className="text-xs text-slate-600 mt-1">
+            Pengujian silang 5 lipatan dikelompokkan berdasarkan <code className="font-mono bg-white px-1 border border-slate-200 rounded">subject_id</code> sehingga episode pasien yang sama tidak pernah bocor antara data latih dan data uji.
+          </p>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs sm:text-sm text-slate-800">
+            <thead className="bg-slate-100 text-slate-700 font-bold text-xs border-b border-slate-200">
+              <tr>
+                <th className="py-3 px-4">Algoritma Kandidat</th>
+                <th className="py-3 px-4">Akurasi Mean (± Std)</th>
+                <th className="py-3 px-4">Macro F1 Mean (± Std)</th>
+                <th className="py-3 px-4">Mean Recall L3</th>
+                <th className="py-3 px-4">Mean Recall L4</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {cvSummary.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-6 px-4 text-center text-xs text-slate-600">
+                    Data hasil 5-Fold CV belum termuat. Jalankan backend Golang dan muat ulang halaman.
+                  </td>
+                </tr>
+              ) : (
+                cvSummary.map((row, idx) => (
+                  <tr
+                    key={row.model}
+                    className={idx === 0 ? 'bg-blue-50/50 font-semibold' : 'hover:bg-slate-50'}
+                  >
+                    <td className="py-3 px-4 text-slate-900">
+                      <div className="flex items-center gap-2">
+                        <span>{row.model}</span>
+                        {idx === 0 && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-jih-blue text-white px-2 py-0.5 rounded">
+                            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                            <span>Terpilih</span>
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 font-mono text-xs sm:text-sm">
+                      {formatPct(row.accuracy_mean)} ± {formatPct(row.accuracy_std)}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-xs sm:text-sm font-bold text-jih-blue">
+                      {formatPct(row.macro_f1_mean)} ± {formatPct(row.macro_f1_std)}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-xs sm:text-sm">
+                      {formatPct(row.recall_l3_mean)}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-xs sm:text-sm">
+                      {formatPct(row.recall_l4_mean)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Hyperparameter Tuning & Holdout Before vs After */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div className="flex items-center gap-2">
+            <Sliders className="w-4 h-4 text-jih-blue shrink-0" aria-hidden="true" />
+            <h3 className="text-sm sm:text-base font-bold text-slate-900">
+              Hyperparameter Terbaik (RandomizedSearchCV 3-Fold Inner CV)
+            </h3>
+          </div>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Pencarian acak 10 kombinasi pada data latih menghasilkan Inner CV Macro F1 sebesar{' '}
+            <strong className="text-slate-900 font-mono">
+              {formatPct(mlMetrics?.best_inner_cv_macro_f1)}
+            </strong>{' '}
+            dengan setelan terpilih:
+          </p>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {Object.entries(bestParams).map(([key, val]) => (
+              <div
+                key={key}
+                className="bg-slate-50 border border-slate-200 rounded-lg p-3"
+              >
+                <div className="text-[11px] font-mono text-slate-600 truncate" title={key}>
+                  {key}
+                </div>
+                <div className="text-sm font-bold font-mono text-slate-950 mt-0.5">
+                  {val === null ? 'None' : String(val)}
+                </div>
+              </div>
             ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Metrik Performa Simulasi Model */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-            Akurasi Klasifikasi (Dummy)
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-900">{selectedModel.accuracy}%</span>
-            <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-mono">
-              [Ilustrasi]
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-500 mt-1">
-            Uji evaluasi dataset sintetik triase 2.400 kasus fiktif
-          </p>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-            Sensitivitas Kasus Kritis (Dummy)
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-rose-700">{selectedModel.sensitivity}%</span>
-            <span className="text-[10px] bg-rose-50 text-rose-800 px-1.5 py-0.2 rounded font-mono">
-              [Ilustrasi]
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-500 mt-1">
-            Kemampuan mendeteksi dini pasien berisiko henti jantung/sepsis
-          </p>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-            Spesifisitas Kasus Stabil (Dummy)
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-emerald-700">{selectedModel.specificity}%</span>
-            <span className="text-[10px] bg-emerald-50 text-emerald-800 px-1.5 py-0.2 rounded font-mono">
-              [Ilustrasi]
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-500 mt-1">
-            Mengurangi alarm palsu (false alarm fatigue) di ruang jaga
-          </p>
-        </div>
-      </div>
-
-      {/* Grid Konfigurasi & Simulasi Unggah */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {/* Kolom Kiri: Simulasi Unggah Dataset Referensi */}
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <Upload className="w-4 h-4 text-jih-blue" />
-              <h3 className="text-sm font-bold text-slate-900">
-                Simulasi Unggah Dataset Protokol Baru
-              </h3>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Area peragaan untuk meninjau alur pembaruan pustaka ambang batas nilai lab oleh tim IT klinis.
-            </p>
+          <h3 className="text-sm sm:text-base font-bold text-slate-900">
+            Peningkatan Performa: Baseline vs Tuned (Holdout 599 Episode)
+          </h3>
+
+          <div className="overflow-x-auto border border-slate-200 rounded-lg">
+            <table className="w-full text-left text-xs text-slate-800">
+              <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                <tr>
+                  <th className="py-2.5 px-3">Versi Model</th>
+                  <th className="py-2.5 px-3">Akurasi</th>
+                  <th className="py-2.5 px-3">Macro F1</th>
+                  <th className="py-2.5 px-3">Recall L3</th>
+                  <th className="py-2.5 px-3">Recall L4</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {holdoutList.map((item) => (
+                  <tr key={item.versi}>
+                    <td className="py-2.5 px-3 font-semibold text-slate-900">{item.versi}</td>
+                    <td className="py-2.5 px-3 font-mono">{formatPct(item.accuracy)}</td>
+                    <td className="py-2.5 px-3 font-mono font-bold text-jih-blue">
+                      {formatPct(item.macro_f1)}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono">{formatPct(item.recall_level_3)}</td>
+                    <td className="py-2.5 px-3 font-mono font-bold text-rose-700">
+                      {formatPct(item.recall_level_4)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
-          {/* Area Drag and Drop Mockup */}
-          <label className="border-2 border-dashed border-slate-300 hover:border-jih-blue rounded-xl p-6 flex flex-col items-center justify-center text-center cursor-pointer bg-slate-50/50 hover:bg-slate-50 transition-all">
-            <Database className="w-8 h-8 text-slate-400 mb-2" />
-            <span className="text-xs font-bold text-slate-800">
-              Pilih Berkas Dataset (.CSV / .JSON)
-            </span>
-            <span className="text-[11px] text-slate-500 mt-1 max-w-xs">
-              Uji coba pemilihan berkas lokal untuk melihat interaksi antarmuka prototipe.
-            </span>
-            <input
-              type="file"
-              accept=".csv,.json"
-              onChange={handleSimulateUpload}
-              className="hidden"
-            />
-          </label>
-
-          {uploadFeedback && (
-            <div className="p-3 bg-blue-50 border border-blue-200 text-blue-900 text-xs rounded-lg leading-relaxed">
-              {uploadFeedback}
-            </div>
-          )}
-
-          <div className="text-[11px] text-slate-500 bg-slate-100 rounded-lg p-3 leading-normal">
-            <strong>Catatan Keamanan Data:</strong> Pada sistem produksi masa depan, seluruh dataset harus melalui proses de-identifikasi (anonymization) sesuai standar privasi data medis sebelum dilakukan evaluasi model.
-          </div>
-        </div>
-
-        {/* Kolom Kanan: Simulasi Konfigurasi Ambang Batas Sensitivitas */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-jih-blue" />
-              <h3 className="text-sm font-bold text-slate-900">
-                Simulasi Penyetelan Ambang Eskalasi (Threshold Tuning)
-              </h3>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Simulasi pengaturan tingkat kepekaan alarm klinis untuk memicu rekomendasi Level 3 dan Level 4.
-            </p>
-          </div>
-
-          <div className="space-y-3 pt-2">
-            <div>
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-800 mb-1.5">
-                <span>Ambang Sensitivitas Early Warning:</span>
-                <span className="text-jih-blue font-bold">{thresholdSlider}%</span>
-              </div>
-              <input
-                type="range"
-                min="50"
-                max="95"
-                value={thresholdSlider}
-                onChange={(e) => setThresholdSlider(Number(e.target.value))}
-                className="w-full accent-jih-blue cursor-pointer"
-              />
-              <div className="flex justify-between text-[10px] text-slate-400 mt-1">
-                <span>Lebih Selektif (50%)</span>
-                <span>Seimbang (75%)</span>
-                <span>Sangat Sensitif (95%)</span>
-              </div>
-            </div>
-
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-1.5 text-slate-700">
-              <div className="font-bold text-slate-900">
-                Efek Simulasi Ambang Terpilih ({thresholdSlider}%):
-              </div>
-              <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-600">
-                <li>
-                  {thresholdSlider > 80
-                    ? 'Sensitivitas tinggi: Cocok untuk ruang perawatan intensif/HCU untuk deteksi perburukan seketika.'
-                    : 'Sensitivitas seimbang: Cocok untuk bangsal rawat inap umum untuk mencegah kepanikan dan alarm fatigue.'}
-                </li>
-                <li>
-                  Perubahan ambang ini membutuhkan persetujuan resmi Tim Komite Medik RS JIH Purwokerto.
-                </li>
-              </ul>
-            </div>
-          </div>
+          <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 border border-slate-200 rounded-lg p-3">
+            Setelah hyperparameter tuning, <strong>Recall Level 4 Kritis</strong> naik signifikan dan <strong>Macro F1</strong> meningkat tanpa kebocoran pasien antara data latih dan uji.
+          </p>
         </div>
       </div>
     </div>

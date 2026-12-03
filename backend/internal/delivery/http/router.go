@@ -10,14 +10,12 @@ import (
 func NewRouter(handler *ClinicalHandler) http.Handler {
 	mux := http.NewServeMux()
 
-	// Health check
-	mux.HandleFunc("/api/v1/health", func(w http.ResponseWriter, r *http.Request) {
-		response.JSON(w, http.StatusOK, true, "RS JIH Purwokerto CDSS API is healthy", map[string]string{
-			"service": "jih-careguide-backend",
-			"status":  "running",
-			"version": "1.0.0",
-		})
-	})
+	// Health check (termasuk status koneksi ML API)
+	mux.HandleFunc("/api/v1/health", handler.HandleHealth)
+
+	// ML Risk Prediction & Evaluation API
+	mux.HandleFunc("/api/v1/predict", handler.HandlePredictLabRisk)
+	mux.HandleFunc("/api/v1/ml/metrics", handler.HandleGetMLMetrics)
 
 	// Rooms API
 	mux.HandleFunc("/api/v1/rooms", handler.HandleGetRooms)
@@ -29,6 +27,8 @@ func NewRouter(handler *ClinicalHandler) http.Handler {
 
 	// Lab Dispatch LIS API
 	mux.HandleFunc("/api/v1/lab/dispatch", handler.HandleLabDispatch)
+	mux.HandleFunc("/api/v1/lab/dispatch/", handler.HandleLabDispatchByID)
+	mux.HandleFunc("/api/v1/reset", handler.HandleResetSystem)
 
 	// Custom 404 for unmatched /api routes
 	var rootHandler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -10,13 +10,19 @@ import {
   Trash2,
   AlertCircle,
   Clock,
-  Search
+  Search,
+  Cpu
 } from 'lucide-react';
 import { useClinical } from '../context/ClinicalContext';
 import { useAuth, DEMO_USERS } from '../context/AuthContext';
-import { RiskLevel, WardRoom } from '../types/clinical';
+import { RiskLevel } from '../types/clinical';
 import { PageId } from '../components/layout/Sidebar';
-import { DUMMY_WARD_ROOMS } from '../data/dummyWards';
+import {
+  BackendHealthStatus,
+  MLPredictionResponse,
+  checkBackendHealth,
+  predictRiskWithBackend
+} from '../services/apiClient';
 
 interface LabDispatchPageProps {
   onNavigate: (page: PageId) => void;
@@ -241,24 +247,26 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
       ? currentUser.name
       : 'Analis Hendra Kurniawan, A.Md.AK';
 
-  // Selalu sediakan master kamar RS JIH agar pilihan kamar tidak pernah kosong
-  const masterRooms = DUMMY_WARD_ROOMS;
-  const roomMap = new Map<string, WardRoom>();
-  masterRooms.forEach((r) => roomMap.set(r.id, r));
-  rooms.forEach((r) => roomMap.set(r.id, r));
-  const selectableRooms = Array.from(roomMap.values());
+  // Gunakan daftar kamar pasien aktif MIMIC-IV dari Backend Golang
+  const selectableRooms = rooms;
 
   // Selected room
-  const [selectedRoomId, setSelectedRoomId] = useState<string>(() => {
-    return rooms[0]?.id || selectableRooms[0]?.id || 'room-tulip-302';
-  });
+  const [selectedRoomId, setSelectedRoomId] = useState<string>(() => rooms[0]?.id || '');
   const selectedRoom = selectableRooms.find((r) => r.id === selectedRoomId) || selectableRooms[0];
 
+  useEffect(() => {
+    if (rooms.length > 0 && (!selectedRoomId || !rooms.some((r) => r.id === selectedRoomId))) {
+      setSelectedRoomId(rooms[0].id);
+    }
+  }, [rooms, selectedRoomId]);
+
   // Form Fields based on RS JIH LAB009
-  const [rm, setRm] = useState<string>(selectedRoom?.rmNumber || '14437');
-  const [eps, setEps] = useState<string>(selectedRoom?.episodeNumber || '21');
-  const [noLab, setNoLab] = useState<string>(selectedRoom?.noLab || 'I-LAB-202502000623');
-  const [layanan, setLayanan] = useState<string>(selectedRoom?.layananPanel || 'ANALISA GAS DARAH Kelas VIP');
+  const [rm, setRm] = useState<string>(selectedRoom?.rmNumber || '10000032');
+  const [eps, setEps] = useState<string>(selectedRoom?.episodeNumber || '25742920');
+  const [noLab, setNoLab] = useState<string>(selectedRoom?.noLab || 'MIMIC-LAB-25742920');
+  const [layanan, setLayanan] = useState<string>(
+    selectedRoom?.layananPanel || 'MIMIC-IV Chemistry (Transplant)'
+  );
   const [flagKritis, setFlagKritis] = useState<string>('**');
   const [pemeriksaan, setPemeriksaan] = useState<string>('PO2');
   const [hasil, setHasil] = useState<string>('42');
@@ -286,6 +294,44 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
 
   const [searchFilter, setSearchFilter] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<BackendHealthStatus>({
+    backendOnline: false,
+    mlConnected: false
+  });
+  const [isPredicting, setIsPredicting] = useState(false);
+  const [mlResult, setMlResult] = useState<MLPredictionResponse | null>(null);
+  const [mlError, setMlError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void checkBackendHealth().then(setBackendStatus);
+  }, []);
+
+  const handlePredictRisk = async () => {
+    setIsPredicting(true);
+    setMlError(null);
+    const prediction = await predictRiskWithBackend({
+      pemeriksaan,
+      hasil,
+      satuan,
+      shift: currentUser?.shift
+    });
+
+    if (prediction) {
+      setMlResult(prediction);
+      setRiskLevel(prediction.predicted_risk_level);
+      setBackendStatus((prev) => ({
+        ...prev,
+        backendOnline: true,
+        mlConnected: prediction.inference_source === 'ml-python-api'
+      }));
+    } else {
+      setMlError(
+        'Backend Golang (:8080) belum aktif. Jalankan "npm run ml" dan "npm run backend" untuk prediksi model ML.'
+      );
+      setBackendStatus({ backendOnline: false, mlConnected: false });
+    }
+    setIsPredicting(false);
+  };
 
   // Update field defaults when selected room changes
   useEffect(() => {
@@ -319,6 +365,8 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
     setClinicalNote(preset.clinicalNote);
     setUrgentActionNeeded(preset.urgentActionNeeded);
     setIndependentActionAllowed(preset.independentActionAllowed);
+    setMlResult(null);
+    setMlError(null);
   };
 
   const handleSetCurrentTime = () => {
@@ -438,7 +486,7 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Formulir Entri Nilai Kritis (Format LAB009) */}
         <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-xs">
-          <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <span className="p-1.5 rounded-lg bg-blue-50 text-jih-blue border border-blue-200">
                 <FlaskConical className="w-4 h-4" aria-hidden="true" />
@@ -452,9 +500,26 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
                 </span>
               </div>
             </div>
-            <span className="text-[11px] font-mono text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">
-              Petugas: {currentUser?.name?.split(',')[0] || 'Laboran'}
-            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span
+                className={`text-[10px] font-semibold px-2.5 py-1 rounded-md border ${
+                  backendStatus.mlConnected
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : backendStatus.backendOnline
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-slate-50 text-slate-500 border-slate-200'
+                }`}
+              >
+                {backendStatus.mlConnected
+                  ? 'API Backend + ML Aktif'
+                  : backendStatus.backendOnline
+                  ? 'Backend Aktif (Fallback Rule)'
+                  : 'Mode Lokal Browser'}
+              </span>
+              <span className="text-[11px] font-mono text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">
+                Petugas: {currentUser?.name?.split(',')[0] || 'Laboran'}
+              </span>
+            </div>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5 text-xs">
@@ -661,9 +726,21 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
                 </div>
 
                 <div>
-                  <label htmlFor="risk-level-select" className="block text-[11px] font-medium text-slate-600 mb-1">
-                    Klasifikasi Risiko CDS Ruang Jaga:
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label htmlFor="risk-level-select" className="block text-[11px] font-medium text-slate-600">
+                      Klasifikasi Risiko CDS Ruang Jaga:
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handlePredictRisk}
+                      disabled={isPredicting || !pemeriksaan.trim() || !hasil.trim()}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-jih-blue text-white hover:bg-jih-blue-hover text-[10px] font-semibold transition-colors disabled:opacity-50"
+                      title="Klasifikasikan level risiko otomatis menggunakan model Machine Learning lewat API Backend Golang"
+                    >
+                      <Cpu className="w-3 h-3" aria-hidden="true" />
+                      <span>{isPredicting ? 'Memprediksi...' : 'Prediksi Otomatis (ML)'}</span>
+                    </button>
+                  </div>
                   <select
                     id="risk-level-select"
                     value={riskLevel}
@@ -677,6 +754,35 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
                   </select>
                 </div>
               </div>
+
+              {mlResult && (
+                <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-3 text-[11px] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <p className="font-bold text-jih-navy">
+                      Hasil Model ML: Level {mlResult.predicted_risk_level} ({Math.round(mlResult.confidence * 100)}% keyakinan)
+                    </p>
+                    <p className="text-slate-600">
+                      Model: <span className="font-semibold text-slate-800">{mlResult.model_name}</span> • Target: <span className="font-semibold text-slate-800">{mlResult.sla_target}</span> • Skenario: <span className="font-mono font-semibold">{mlResult.recommended_scenario_id}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUrgentActionNeeded(mlResult.recommended_urgent_action);
+                      setIndependentActionAllowed(mlResult.recommended_independent_action);
+                    }}
+                    className="px-2.5 py-1 rounded bg-white border border-blue-300 text-jih-blue hover:bg-blue-100 font-semibold text-[10px] shrink-0 transition-colors"
+                  >
+                    Terapkan Panduan SOP ke Form
+                  </button>
+                </div>
+              )}
+
+              {mlError && (
+                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  {mlError}
+                </p>
+              )}
             </div>
 
             {/* Bagian 3: Waktu, Pelapor (Laboran) & Penerima (Perawat & Dokter DPJP) */}

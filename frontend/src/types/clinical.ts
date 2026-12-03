@@ -52,6 +52,43 @@ export interface WardRoom {
   reportedAt?: string;
   nurseReceiver?: string;
   assignedNurse?: string;
+  mlModelUsed?: string;
+  mlConfidence?: number;
+  inferenceSource?: string;
+}
+
+export interface LabTestRecord {
+  id: string;
+  no?: number;
+  rm: string;
+  eps: string;
+  patientRoomId: string;
+  patientName: string;
+  roomNumber: string;
+  wardName: string;
+  noLab: string;
+  tglOrder?: string;
+  layanan: string;
+  flagKritis: string;
+  pemeriksaan: string;
+  hasil: string;
+  satuan: string;
+  jamTemu: string;
+  jamDilapor: string;
+  dilaporOleh: string;
+  terimaOleh?: string;
+  namaPerawat: string;
+  dokter: string;
+  referenceRange: string;
+  isCritical: boolean;
+  riskLevel: RiskLevel;
+  clinicalNote: string;
+  urgentActionNeeded: string;
+  independentActionAllowed: string;
+  status: 'Terkirim ke Bangsal' | 'Diterima Perawat';
+  mlModelUsed?: string;
+  mlConfidence?: number;
+  inferenceSource?: string;
 }
 
 export interface SbarStep {

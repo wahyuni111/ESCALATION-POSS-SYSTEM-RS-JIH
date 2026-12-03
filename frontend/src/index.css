@@ -4,8 +4,22 @@
 
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-800 antialiased selection:bg-jih-blue selection:text-white;
+    @apply bg-slate-50 text-slate-900 antialiased selection:bg-jih-blue selection:text-white;
   }
+}
+
+/* Preferensi keterbacaan Ruang Jaga (diaktifkan dari Header atau Pengaturan) */
+html.jih-text-large {
+  font-size: 18px;
+}
+
+html.jih-high-contrast .border-slate-200 {
+  border-color: #94a3b8 !important;
+}
+
+html.jih-high-contrast .text-slate-500,
+html.jih-high-contrast .text-slate-600 {
+  color: #1e293b !important;
 }
 
 /* Custom scrollbars for clinical lists */
