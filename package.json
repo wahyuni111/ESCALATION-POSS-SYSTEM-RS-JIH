@@ -8,5 +8,8 @@
     "preview": "npm --prefix frontend run preview",
     "backend": "cd backend && go run cmd/api/main.go",
     "ml": "python -u ml/api.py"
+  },
+  "dependencies": {
+    "i": "^0.3.7"
   }
 }
