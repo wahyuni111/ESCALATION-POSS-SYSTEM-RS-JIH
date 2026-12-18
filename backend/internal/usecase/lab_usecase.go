@@ -82,10 +82,8 @@ func (u *labUsecase) DispatchCriticalLab(report domain.LabReport) (*domain.Patie
 		report.MLModelUsed = prediction.ModelName
 		report.MLConfidence = prediction.Confidence
 		report.InferenceSource = prediction.InferenceSource
-
-		if report.AutoClassify || report.RiskLevel == 0 {
-			report.RiskLevel = prediction.PredictedRiskLevel
-		}
+		// Selalu gunakan hasil klasifikasi ML/fallback server, bukan input manual laboran
+		report.RiskLevel = prediction.PredictedRiskLevel
 		if strings.TrimSpace(report.UrgentActionNeeded) == "" {
 			report.UrgentActionNeeded = prediction.RecommendedUrgentAction
 		}
@@ -102,14 +100,13 @@ func (u *labUsecase) DispatchCriticalLab(report domain.LabReport) (*domain.Patie
 	}
 	report.PatientRoomID = roomID
 	report.IsCritical = report.RiskLevel >= domain.RiskLevelHigh
-	if strings.TrimSpace(report.FlagKritis) == "" {
-		if report.RiskLevel >= domain.RiskLevelHigh {
-			report.FlagKritis = "**"
-		} else if report.RiskLevel == domain.RiskLevelModerate {
-			report.FlagKritis = "*"
-		} else {
-			report.FlagKritis = "Normal"
-		}
+	// Flag kritis LIS selalu diturunkan otomatis dari level risiko hasil prediksi ML
+	if report.RiskLevel >= domain.RiskLevelHigh {
+		report.FlagKritis = "**"
+	} else if report.RiskLevel == domain.RiskLevelModerate {
+		report.FlagKritis = "*"
+	} else {
+		report.FlagKritis = "Normal"
 	}
 
 	// 1. Save lab audit report

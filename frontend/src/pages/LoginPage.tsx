@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LogIn, User, FlaskConical, Stethoscope, CheckCircle2 } from 'lucide-react';
+import { LogIn, User, FlaskConical, Stethoscope } from 'lucide-react';
 import { useAuth, DEMO_USERS } from '../context/AuthContext';
 import { HospitalLogo } from '../components/common/HospitalLogo';
 
@@ -105,7 +105,7 @@ export const LoginPage: React.FC = () => {
               id="account-select"
               value={activeAccount.id}
               onChange={(e) => setSelectedUserId(e.target.value)}
-              className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-jih-blue"
+              className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-jih-blue focus:ring-2 focus:ring-jih-blue/25"
             >
               {roleUsers.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -115,9 +115,9 @@ export const LoginPage: React.FC = () => {
             </select>
           </div>
 
-          {/* Ringkasan Hak Akses Peran */}
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5 text-xs text-slate-700">
-            <div className="flex items-center gap-3 pb-2 border-b border-slate-200">
+          {/* Ringkasan Akun Terpilih */}
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-700">
+            <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-slate-200 text-slate-800 flex items-center justify-center font-bold shrink-0">
                 <User className="w-4 h-4" aria-hidden="true" />
               </div>
@@ -127,33 +127,6 @@ export const LoginPage: React.FC = () => {
                   {activeAccount.role} • {activeAccount.ward}
                 </p>
               </div>
-            </div>
-
-            <div className="space-y-1">
-              <p className="font-bold text-slate-800">Kemampuan Utama Peran Ini:</p>
-              {isLaboran ? (
-                <ul className="space-y-1 text-slate-700">
-                  <li className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span>Input hasil pemeriksaan lab & jalankan prediksi risiko ML otomatis</span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span>Kirim alert kritis ke bangsal perawat, normalkan, atau bersihkan ruang normal</span>
-                  </li>
-                </ul>
-              ) : (
-                <ul className="space-y-1 text-slate-700">
-                  <li className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-jih-blue shrink-0" />
-                    <span>Pantau prioritas Level 1-4 & kamar asuhan sesuai shift aktif</span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-jih-blue shrink-0" />
-                    <span>Jalankan tindakan mandiri terotorisasi & salin laporan SBAR ke DPJP</span>
-                  </li>
-                </ul>
-              )}
             </div>
           </div>
 

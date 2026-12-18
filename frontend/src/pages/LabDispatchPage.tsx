@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   FlaskConical,
   Send,
@@ -11,7 +11,8 @@ import {
   AlertCircle,
   Clock,
   Search,
-  Cpu
+  Cpu,
+  Lock
 } from 'lucide-react';
 import { useClinical } from '../context/ClinicalContext';
 import { useAuth, DEMO_USERS } from '../context/AuthContext';
@@ -228,6 +229,91 @@ const DOCTOR_OPTIONS = [
   'dr. Hendra Wicaksono, Sp.B, FICS'
 ];
 
+const UNIT_OPTIONS = [
+  'mm Hg',
+  'pH unit',
+  'mmol/L',
+  'mEq/L',
+  'mg/dL',
+  'g/dL',
+  '10^3/µL',
+  '/uL',
+  'ng/mL'
+];
+
+const RISK_LEVEL_LABELS: Record<RiskLevel, string> = {
+  4: 'Level 4: Kritis (Panic Value, Butuh Tindakan Instan)',
+  3: 'Level 3: Risiko Tinggi (Peringatan Dini / Siaga)',
+  2: 'Level 2: Risiko Sedang (Peningkatan Observasi)',
+  1: 'Level 1: Normal Pasca-Evaluasi'
+};
+
+const deriveFlagFromRiskLevel = (level: RiskLevel): string => {
+  if (level >= 3) return '**';
+  if (level === 2) return '*';
+  return 'Normal';
+};
+
+const getFlagMeta = (
+  level: RiskLevel | null,
+  isPredicting: boolean
+): { symbol: string; note: string; containerClass: string; symbolClass: string } => {
+  if (isPredicting) {
+    return {
+      symbol: '...',
+      note: 'Menghitung dari ML',
+      containerClass: 'bg-slate-100 border-slate-300',
+      symbolClass: 'text-slate-600'
+    };
+  }
+  if (level === null) {
+    return {
+      symbol: '-',
+      note: 'Otomatis dari ML',
+      containerClass: 'bg-slate-100 border-slate-300',
+      symbolClass: 'text-slate-500'
+    };
+  }
+  if (level >= 3) {
+    return {
+      symbol: '**',
+      note: 'Kritis (Prediksi ML)',
+      containerClass: 'bg-rose-50 border-rose-300',
+      symbolClass: 'text-rose-800'
+    };
+  }
+  if (level === 2) {
+    return {
+      symbol: '*',
+      note: 'Abnormal (Prediksi ML)',
+      containerClass: 'bg-amber-50 border-amber-300',
+      symbolClass: 'text-amber-900'
+    };
+  }
+  return {
+    symbol: 'Normal',
+    note: 'Stabil (Prediksi ML)',
+    containerClass: 'bg-emerald-50 border-emerald-300',
+    symbolClass: 'text-emerald-800'
+  };
+};
+
+const getRiskBoxClass = (level: RiskLevel | null, isPredicting: boolean): string => {
+  if (isPredicting || level === null) {
+    return 'bg-slate-100 border-slate-300 text-slate-700';
+  }
+  if (level === 4) {
+    return 'bg-rose-50 border-rose-300 text-rose-900';
+  }
+  if (level === 3) {
+    return 'bg-orange-50 border-orange-300 text-orange-900';
+  }
+  if (level === 2) {
+    return 'bg-amber-50 border-amber-300 text-amber-900';
+  }
+  return 'bg-emerald-50 border-emerald-300 text-emerald-900';
+};
+
 export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) => {
   const {
     rooms,
@@ -267,12 +353,10 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
   const [layanan, setLayanan] = useState<string>(
     selectedRoom?.layananPanel || 'MIMIC-IV Chemistry (Transplant)'
   );
-  const [flagKritis, setFlagKritis] = useState<string>('**');
   const [pemeriksaan, setPemeriksaan] = useState<string>('PO2');
   const [hasil, setHasil] = useState<string>('42');
   const [satuan, setSatuan] = useState<string>('mm Hg');
   const [referenceRange, setReferenceRange] = useState<string>('80 - 100 mm Hg');
-  const [riskLevel, setRiskLevel] = useState<RiskLevel>(4);
 
   // Timestamps & Communicators
   const [jamDilapor, setJamDilapor] = useState<string>('12/03/2025 12:14:22');
@@ -301,36 +385,83 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
   const [isPredicting, setIsPredicting] = useState(false);
   const [mlResult, setMlResult] = useState<MLPredictionResponse | null>(null);
   const [mlError, setMlError] = useState<string | null>(null);
+  const latestPredictRequestId = useRef(0);
+
+  const predictedRiskLevel: RiskLevel | null = mlResult ? mlResult.predicted_risk_level : null;
+  const flagMeta = getFlagMeta(predictedRiskLevel, isPredicting);
 
   useEffect(() => {
     void checkBackendHealth().then(setBackendStatus);
   }, []);
 
-  const handlePredictRisk = async () => {
+  const runMlPrediction = useCallback(
+    async (
+      testName: string,
+      testValue: string,
+      testUnit: string
+    ): Promise<MLPredictionResponse | null> => {
+      if (!testName.trim() || !testValue.trim()) {
+        setMlResult(null);
+        setMlError(null);
+        setIsPredicting(false);
+        return null;
+      }
+
+      const requestId = ++latestPredictRequestId.current;
+      setIsPredicting(true);
+      setMlError(null);
+
+      const prediction = await predictRiskWithBackend({
+        pemeriksaan: testName,
+        hasil: testValue,
+        satuan: testUnit,
+        shift: currentUser?.shift
+      });
+
+      if (requestId !== latestPredictRequestId.current) {
+        return null;
+      }
+
+      if (prediction) {
+        setMlResult(prediction);
+        setBackendStatus((prev) => ({
+          ...prev,
+          backendOnline: true,
+          mlConnected: prediction.inference_source === 'ml-python-api'
+        }));
+      } else {
+        setMlResult(null);
+        setMlError(
+          'Backend Golang (:8080) belum aktif. Jalankan "npm run ml" dan "npm run backend" agar flag kritis dan level risiko diprediksi otomatis oleh ML.'
+        );
+        setBackendStatus({ backendOnline: false, mlConnected: false });
+      }
+      setIsPredicting(false);
+      return prediction;
+    },
+    [currentUser?.shift]
+  );
+
+  // Otomatis jalankan prediksi ML setiap kali parameter, nilai hasil, atau satuan berubah
+  useEffect(() => {
+    setMlResult(null);
+    if (!pemeriksaan.trim() || !hasil.trim()) {
+      setMlError(null);
+      setIsPredicting(false);
+      return;
+    }
+
     setIsPredicting(true);
     setMlError(null);
-    const prediction = await predictRiskWithBackend({
-      pemeriksaan,
-      hasil,
-      satuan,
-      shift: currentUser?.shift
-    });
+    const timer = window.setTimeout(() => {
+      void runMlPrediction(pemeriksaan, hasil, satuan);
+    }, 350);
 
-    if (prediction) {
-      setMlResult(prediction);
-      setRiskLevel(prediction.predicted_risk_level);
-      setBackendStatus((prev) => ({
-        ...prev,
-        backendOnline: true,
-        mlConnected: prediction.inference_source === 'ml-python-api'
-      }));
-    } else {
-      setMlError(
-        'Backend Golang (:8080) belum aktif. Jalankan "npm run ml" dan "npm run backend" untuk prediksi model ML.'
-      );
-      setBackendStatus({ backendOnline: false, mlConnected: false });
-    }
-    setIsPredicting(false);
+    return () => window.clearTimeout(timer);
+  }, [pemeriksaan, hasil, satuan, runMlPrediction]);
+
+  const handlePredictRisk = async () => {
+    await runMlPrediction(pemeriksaan, hasil, satuan);
   };
 
   // Update field defaults when selected room changes
@@ -353,12 +484,10 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
     setEps(preset.eps);
     setNoLab(preset.noLab);
     setLayanan(preset.layanan);
-    setFlagKritis(preset.flagKritis);
     setPemeriksaan(preset.pemeriksaan);
     setHasil(preset.hasil);
     setSatuan(preset.satuan);
     setReferenceRange(preset.referenceRange);
-    setRiskLevel(preset.riskLevel);
     setJamDilapor(preset.jamDilapor);
     setNamaPerawat(preset.namaPerawat);
     setDokter(preset.dokter);
@@ -377,17 +506,27 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
     setJamDilapor(`${dateStr} ${timeStr}`);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || isPredicting) return;
     setIsSubmitting(true);
 
-    dispatchLabResult({
+    const activePrediction = mlResult ?? (await runMlPrediction(pemeriksaan, hasil, satuan));
+    if (!activePrediction) {
+      setIsSubmitting(false);
+      return;
+    }
+
+    const predictedLevel = activePrediction.predicted_risk_level;
+    const predictedFlag = deriveFlagFromRiskLevel(predictedLevel);
+
+    await dispatchLabResult({
       patientRoomId: selectedRoomId,
       rm,
       eps,
       noLab,
       layanan,
-      flagKritis,
+      flagKritis: predictedFlag,
       pemeriksaan,
       hasil,
       satuan,
@@ -397,16 +536,15 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
       namaPerawat,
       dokter,
       referenceRange,
-      isCritical: riskLevel >= 3 || flagKritis === '**',
-      riskLevel,
+      isCritical: predictedLevel >= 3,
+      riskLevel: predictedLevel,
+      autoClassify: true,
       clinicalNote,
       urgentActionNeeded,
       independentActionAllowed
     });
 
-    setTimeout(() => {
-      setIsSubmitting(false);
-    }, 350);
+    setIsSubmitting(false);
   };
 
   const filteredRecords = labRecords.filter((record) => {
@@ -643,21 +781,24 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
                 </div>
 
                 <div>
-                  <label htmlFor="flag-kritis" className="block text-[11px] font-medium text-slate-600 mb-1">
-                    Flag Kritis LIS:
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      id="flag-kritis"
-                      type="text"
-                      value={flagKritis}
-                      onChange={(e) => setFlagKritis(e.target.value)}
-                      className="w-full bg-rose-50 border border-rose-300 rounded-lg p-2 text-xs font-mono font-bold text-rose-700 text-center outline-none focus:border-rose-500"
-                      placeholder="**"
-                      required
-                    />
-                    <span className="text-[10px] text-slate-500 shrink-0 font-mono">
-                      (** = Kritis)
+                  <span className="flex items-center justify-between gap-1 text-[11px] font-medium text-slate-600 mb-1">
+                    <span>Flag Kritis LIS:</span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+                      <Lock className="w-3 h-3" aria-hidden="true" />
+                      <span>Otomatis ML</span>
+                    </span>
+                  </span>
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    aria-label="Flag Kritis LIS hasil prediksi ML"
+                    className={`w-full border rounded-lg px-2.5 py-2 flex items-center justify-between gap-2 select-none ${flagMeta.containerClass}`}
+                  >
+                    <span className={`text-xs font-mono font-bold ${flagMeta.symbolClass}`}>
+                      {flagMeta.symbol}
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-600 truncate">
+                      {flagMeta.note}
                     </span>
                   </div>
                 </div>
@@ -698,15 +839,22 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
                   <label htmlFor="satuan-uji" className="block text-[11px] font-medium text-slate-600 mb-1">
                     Satuan:
                   </label>
-                  <input
+                  <select
                     id="satuan-uji"
-                    type="text"
                     value={satuan}
                     onChange={(e) => setSatuan(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-mono text-slate-700 outline-none focus:border-jih-blue text-center"
-                    placeholder="mm Hg / mg/dL"
+                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-mono font-semibold text-slate-900 hover:border-slate-300 focus:outline-none focus:border-jih-blue focus:ring-2 focus:ring-jih-blue/25 transition-colors"
                     required
-                  />
+                  >
+                    {!UNIT_OPTIONS.includes(satuan) && satuan && (
+                      <option value={satuan}>{satuan}</option>
+                    )}
+                    {UNIT_OPTIONS.map((unit) => (
+                      <option key={unit} value={unit}>
+                        {unit}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -727,31 +875,43 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
 
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <label htmlFor="risk-level-select" className="block text-[11px] font-medium text-slate-600">
-                      Klasifikasi Risiko CDS Ruang Jaga:
-                    </label>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
+                      <span>Klasifikasi Risiko CDS Ruang Jaga:</span>
+                      <Lock className="w-3 h-3 text-slate-500" aria-hidden="true" />
+                    </span>
                     <button
                       type="button"
                       onClick={handlePredictRisk}
                       disabled={isPredicting || !pemeriksaan.trim() || !hasil.trim()}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-jih-blue text-white hover:bg-jih-blue-hover text-[10px] font-semibold transition-colors disabled:opacity-50"
-                      title="Klasifikasikan level risiko otomatis menggunakan model Machine Learning lewat API Backend Golang"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-jih-blue text-white hover:bg-jih-blue-hover text-[10px] font-semibold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jih-blue/40"
+                      title="Jalankan ulang klasifikasi level risiko otomatis menggunakan model Machine Learning"
                     >
                       <Cpu className="w-3 h-3" aria-hidden="true" />
-                      <span>{isPredicting ? 'Memprediksi...' : 'Prediksi Otomatis (ML)'}</span>
+                      <span>{isPredicting ? 'Memprediksi...' : 'Prediksi Ulang (ML)'}</span>
                     </button>
                   </div>
-                  <select
-                    id="risk-level-select"
-                    value={riskLevel}
-                    onChange={(e) => setRiskLevel(Number(e.target.value) as RiskLevel)}
-                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-semibold text-slate-800 outline-none focus:border-jih-blue"
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    aria-label="Klasifikasi Risiko CDS Ruang Jaga hasil prediksi ML"
+                    className={`w-full border rounded-lg px-2.5 py-2 text-xs font-semibold flex items-center justify-between gap-2 select-none ${getRiskBoxClass(
+                      predictedRiskLevel,
+                      isPredicting
+                    )}`}
                   >
-                    <option value={4}>Level 4: Kritis (Panic Value - Butuh Tindakan Instan)</option>
-                    <option value={3}>Level 3: Risiko Tinggi (Peringatan Dini / Siaga)</option>
-                    <option value={2}>Level 2: Risiko Sedang (Peningkatan Observasi)</option>
-                    <option value={1}>Level 1: Normal Pasca-Evaluasi</option>
-                  </select>
+                    <span className="truncate">
+                      {isPredicting
+                        ? 'Menjalankan prediksi ML...'
+                        : predictedRiskLevel !== null
+                        ? RISK_LEVEL_LABELS[predictedRiskLevel]
+                        : mlError
+                        ? 'Prediksi ML belum tersedia (periksa koneksi backend)'
+                        : 'Isi parameter dan nilai hasil untuk prediksi otomatis ML'}
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-600 shrink-0">
+                      {predictedRiskLevel !== null ? `L${predictedRiskLevel}` : 'ML'}
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -931,11 +1091,17 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
 
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className="px-5 py-2.5 rounded-lg bg-jih-blue hover:bg-jih-blue-hover text-white font-bold text-xs shadow-sm transition-all flex items-center gap-2 shrink-0 disabled:opacity-60"
+                disabled={isSubmitting || isPredicting}
+                className="px-5 py-2.5 rounded-lg bg-jih-blue hover:bg-jih-blue-hover text-white font-bold text-xs shadow-sm transition-all flex items-center gap-2 shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jih-blue/40"
               >
                 <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{isSubmitting ? 'Mengirim...' : 'Verifikasi & Kirim ke Bangsal'}</span>
+                <span>
+                  {isPredicting
+                    ? 'Menunggu Prediksi ML...'
+                    : isSubmitting
+                    ? 'Mengirim...'
+                    : 'Verifikasi & Kirim ke Bangsal'}
+                </span>
               </button>
             </div>
           </form>

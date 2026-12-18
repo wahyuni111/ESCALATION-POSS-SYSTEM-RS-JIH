@@ -71,6 +71,49 @@ func TestDispatchCriticalLabUsesMLPrediction(t *testing.T) {
 	}
 }
 
+func TestDispatchCriticalLabIgnoresManualRiskAndFlag(t *testing.T) {
+	repo := repository.NewInMemoryRepository()
+	predictor := &mockPredictor{
+		ready: true,
+		res: &domain.MLPredictionResult{
+			Success:                      true,
+			ModelName:                    "HistGradientBoosting (Tuned)",
+			PredictedRiskLevel:           domain.RiskLevelModerate,
+			Confidence:                   0.91,
+			RecommendedScenarioID:        "sc-05",
+			RecommendedUrgentAction:      "Observasi berkala",
+			RecommendedIndependentAction: "Monitor tanda vital",
+			InferenceSource:              "ml-python-api",
+		},
+	}
+
+	lu := NewLabUsecase(repo, predictor)
+	room, err := lu.DispatchCriticalLab(domain.LabReport{
+		RoomNumber:   "Kamar Tulip 302",
+		WardName:     "Bangsal Tulip (Kelas VIP)",
+		PatientName:  "Tn. S.W.",
+		Pemeriksaan:  "Kalium",
+		Hasil:        "5.6",
+		Satuan:       "mmol/L",
+		RiskLevel:    domain.RiskLevelCritical,
+		FlagKritis:   "**",
+		AutoClassify: false,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if room.RiskLevel != domain.RiskLevelModerate {
+		t.Fatalf("expected ML risk level 2 to override manual level 4, got %d", room.RiskLevel)
+	}
+	reports, err := lu.GetLabReports()
+	if err != nil || len(reports) == 0 {
+		t.Fatalf("expected saved lab report, got err=%v len=%d", err, len(reports))
+	}
+	if reports[0].FlagKritis != "*" {
+		t.Fatalf("expected derived flag '*' for level 2, got %q", reports[0].FlagKritis)
+	}
+}
+
 func TestPredictLabRiskFallsBackWhenMLOffline(t *testing.T) {
 	repo := repository.NewInMemoryRepository()
 	predictor := &mockPredictor{

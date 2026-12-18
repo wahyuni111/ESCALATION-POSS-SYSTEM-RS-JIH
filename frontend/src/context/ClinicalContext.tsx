@@ -172,7 +172,7 @@ export const ClinicalProvider: React.FC<{ children: ReactNode }> = ({ children }
       wardName,
       noLab: data.noLab || `LIS-${Date.now().toString().slice(-6)}`,
       layanan: data.layanan,
-      flagKritis: data.flagKritis || '**',
+      flagKritis: '',
       pemeriksaan: data.pemeriksaan,
       hasil: data.hasil,
       satuan: data.satuan,
@@ -184,7 +184,7 @@ export const ClinicalProvider: React.FC<{ children: ReactNode }> = ({ children }
       namaPerawat: data.namaPerawat,
       dokter: data.dokter || targetRoom?.doctorInCharge || '',
       riskLevel: data.riskLevel,
-      autoClassify: data.autoClassify ?? false,
+      autoClassify: data.autoClassify ?? true,
       clinicalNote: data.clinicalNote,
       urgentActionNeeded: data.urgentActionNeeded,
       independentActionAllowed: data.independentActionAllowed
