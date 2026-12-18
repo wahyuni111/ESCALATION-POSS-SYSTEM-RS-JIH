@@ -170,12 +170,14 @@ def pick_episode_row(merged_df: pd.DataFrame, spec: dict[str, Any]) -> pd.Series
         sub = merged_df[(merged_df["subject_id"] == sid) & (merged_df[f"is_measured_{param}"] == 1)]
 
     # Prioritaskan episode dengan level paling representatif / deviasi tertinggi (atau level 1 untuk stabil)
+    sort_col = "max_deviation_score" if "max_deviation_score" in sub.columns else "measured_param_count"
     if sid == 10001217:
-        sub = sub.sort_values(["risk_level", "max_deviation_score"], ascending=[True, True])
+        sub = sub.sort_values(["risk_level", sort_col], ascending=[True, True])
     elif sid == 10001725:
-        sub = sub[sub["risk_level"] == 2].sort_values("glukosa", ascending=False)
+        sub_l2 = sub[sub["risk_level"] == 2]
+        sub = (sub_l2 if not sub_l2.empty else sub).sort_values("glukosa", ascending=False)
     else:
-        sub = sub.sort_values(["risk_level", "max_deviation_score"], ascending=[False, False])
+        sub = sub.sort_values(["risk_level", sort_col], ascending=[False, False])
     return sub.iloc[0]
 
 

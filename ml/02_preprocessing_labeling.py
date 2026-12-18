@@ -1,7 +1,7 @@
-"""Langkah 2 Sains Data: Preprocessing, Feature Engineering, & Pelabelan Risiko (1-4).
+"""Langkah 2 Sains Data: Preprocessing & Pelabelan Target Outcome Klinis Nyata (Non-if-else).
 
-Cara menjalankan dari root e:\\JIH:
-    python ml/02_preprocessing_labeling.py
+Cara menjalankan dari root proyek:
+    python3 ml/02_preprocessing_labeling.py
 """
 
 from __future__ import annotations
@@ -14,39 +14,56 @@ if str(ML_DIR) not in sys.path:
     sys.path.insert(0, str(ML_DIR))
 
 from src.config import PROCESSED_DATA_DIR  # noqa: E402
-from src.preprocessing import LAB_PARAMS, run_preprocessing_pipeline  # noqa: E402
+from src.preprocessing import (  # noqa: E402
+    CLINICAL_OUTCOME_TARGET_DEFINITION,
+    LAB_PARAMS,
+    run_preprocessing_pipeline,
+)
 
 
 def main() -> None:
-    print("=" * 68)
-    print("  JIH CareGuide - Tahap 2: Preprocessing & Pelabelan Risiko (1-4)")
-    print("=" * 68)
+    print("=" * 74)
+    print("  JIH CareGuide - Tahap 2: Preprocessing & Target Outcome Klinis (1-4)")
+    print("=" * 74)
 
     ready_df = run_preprocessing_pipeline()
     out_path = PROCESSED_DATA_DIR / "mimic_demo_ready_ml.csv"
 
-    # Pastikan tidak ada sisa NaN pada 10 kolom lab maupun kolom fitur deviasi
-    missing_after = int(ready_df[LAB_PARAMS + ["max_deviation_score", "risk_level"]].isna().sum().sum())
+    non_null_core_cols = [
+        "risk_level",
+        "anchor_age",
+        "gender_encoded",
+        "shift_encoded",
+        *[f"is_measured_{p}" for p in LAB_PARAMS],
+    ]
+    missing_core = int(ready_df[non_null_core_cols].isna().sum().sum())
+    preserved_lab_nan = int(ready_df[LAB_PARAMS].isna().sum().sum())
 
-    print(f"[1/4] Satuan Trombosit diseragamkan (K/uL -> /uL, rentang 150.000 - 450.000).")
-    print(f"[2/4] Imputasi Reference-Midpoint + indikator is_measured selesai.")
-    print(f"      Sisa NaN pada fitur inti & target: {missing_after}")
+    print("[1/4] Satuan Trombosit diseragamkan (K/uL -> /uL, rentang 150.000 - 450.000).")
+    print("[2/4] Penanda missingness (is_measured_*) dibuat & NaN lab dipertahankan alami:")
+    print(f"      - Sisa NaN pada kolom inti & target : {missing_core}")
+    print(f"      - NaN lab alami (untuk native HGB)  : {preserved_lab_nan:,} sel")
 
-    print("\n[3/4] Sebaran Label Baseline Risk Level (1-4) & Validasi Klinis Empiris:")
+    print("\n[3/4] Sebaran Target Outcome Klinis Nyata (100% Non-if-else atas Nilai Lab):")
+    for lvl, desc in CLINICAL_OUTCOME_TARGET_DEFINITION["levels"].items():
+        print(f"      - Level {lvl}: {desc}")
+
     validation = (
         ready_df.groupby("risk_level")
         .agg(
             jumlah_episode=("hadm_id", "count"),
+            jumlah_pasien=("subject_id", "nunique"),
             proporsi_persen=("hadm_id", lambda s: round(len(s) * 100.0 / len(ready_df), 1)),
-            tingkat_kematian_persen=("hospital_expire_flag", lambda s: round(s.mean() * 100.0, 1)),
-            rata_lab_abnormal=("abnormal_lab_count", lambda s: round(s.mean(), 2)),
-            rata_order_stat=("stat_order_count", lambda s: round(s.mean(), 2)),
+            mortalitas_persen=("hospital_expire_flag", lambda s: round(s.fillna(0).mean() * 100.0, 1)),
+            icu_aktif_24h_persen=("icu_active_or_24h", lambda s: round(s.fillna(0).mean() * 100.0, 1)),
+            rata_los_hari=("admission_los_days", lambda s: round(float(s.dropna().mean()), 2) if s.notna().any() else 0.0),
         )
         .reset_index()
     )
+    print()
     print(validation.to_string(index=False))
 
-    print(f"\n[4/4] Dataset SIAP LATIH ML berhasil disimpan:")
+    print(f"\n[4/4] Dataset SIAP LATIH ML (target outcome nyata) berhasil disimpan:")
     print(f"      {out_path}")
     print(f"      Dimensi akhir: {len(ready_df):,} baris x {len(ready_df.columns)} kolom")
 

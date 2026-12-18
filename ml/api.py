@@ -53,6 +53,8 @@ class MLRequestHandler(BaseHTTPRequestHandler):
                     "status": "ready",
                     "service": "jih-careguide-ml-api",
                     "model_name": PREDICTOR.model_name,
+                    "architecture_mode": PREDICTOR.architecture_mode,
+                    "target_definition": PREDICTOR.target_definition,
                     "metrics": PREDICTOR.cv_metrics,
                     "cv_report": PREDICTOR.cv_report,
                     "feature_count": len(PREDICTOR.feature_columns),
