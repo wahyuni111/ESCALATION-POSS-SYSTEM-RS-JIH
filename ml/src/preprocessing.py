@@ -182,7 +182,7 @@ def handle_missing_values(
 
     Secara default (`impute_midpoint=False`), nilai NaN pada 10 kolom lab TIDAK diisi titik tengah
     sehingga HistGradientBoostingClassifier dapat mempelajari arah split missing value secara native,
-    sementara model pembanding (LogisticRegression/Tree/RF) mengimputasi di dalam Pipeline per fold.
+    sementara model pembanding (LogisticRegression/DecisionTree) mengimputasi di dalam Pipeline per fold.
     """
     out = df.copy()
     for param, (low, high) in bounds.items():

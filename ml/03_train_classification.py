@@ -43,7 +43,7 @@ def main() -> None:
     print(f"      - Data Latih (Train)     : {len(X_train):,} episode")
     print(f"      - Data Uji (Test)        : {len(X_test):,} episode")
 
-    print("\n[2/5] Melatih & membandingkan 4 algoritma klasifikasi (imputasi per-fold / native NaN)...")
+    print("\n[2/5] Melatih & membandingkan 3 algoritma klasifikasi (imputasi per-fold / native NaN)...")
     comparison_df, models, results = train_and_compare_models(X_train, X_test, y_train, y_test)
     print("\n--- Perbandingan Performa Model pada Data Uji (Target Outcome Klinis Nyata) ---")
     print(comparison_df.to_string(index=False))

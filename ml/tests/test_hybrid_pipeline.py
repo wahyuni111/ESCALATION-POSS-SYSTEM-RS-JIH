@@ -156,7 +156,9 @@ def _make_synthetic_mimic_tables(n_patients: int = 60, seed: int = 42) -> dict[s
             if tier >= 3 or rng.random() < 0.25:
                 measurements.append((50813, float(max(0.5, rng.normal(1.2 + 0.9 * (tier - 1), 0.4))), "mmol/L", 0.5, 2.0))
                 measurements.append((50821, float(max(35.0, rng.normal(92.0 - 11.0 * (tier - 1), 6.0))), "mm Hg", 80.0, 100.0))
+                measurements.append((50818, float(max(22.0, rng.normal(38.0 + 5.0 * (tier - 1), 4.0))), "mm Hg", 35.0, 45.0))
                 measurements.append((50820, float(rng.normal(7.40 - 0.05 * (tier - 1), 0.03)), "units", 7.35, 7.45))
+                measurements.append((51003, float(max(0.0, rng.normal(0.01 + 0.04 * (tier - 1), 0.01))), "ng/mL", 0.0, 0.01))
 
             for itemid, val, uom, rlow, rhigh in measurements:
                 lab_rows.append(
@@ -309,10 +311,10 @@ class TestHybridClinicalMLPipeline(unittest.TestCase):
         test_patients = set(ready_df.loc[X_test.index, "subject_id"])
         self.assertTrue(train_patients.isdisjoint(test_patients))
 
-        # 3. Pastikan semua 4 model melatih & mengevaluasi dengan NaN alami + metrik probabilistik
+        # 3. Pastikan semua 3 model melatih & mengevaluasi dengan NaN alami + metrik probabilistik
         comp_df, models, results = train_and_compare_models(X_train, X_test, y_train, y_test)
-        self.assertEqual(len(comp_df), 4)
-        for name in ("Logistic Regression", "Decision Tree", "Random Forest", "HistGradientBoosting"):
+        self.assertEqual(len(comp_df), 3)
+        for name in ("Logistic Regression", "Decision Tree", "HistGradientBoosting"):
             self.assertIn(name, results)
             self.assertIsNotNone(results[name]["roc_auc_ovr_macro"])
             self.assertIsNotNone(results[name]["brier_high_risk"])
@@ -321,7 +323,7 @@ class TestHybridClinicalMLPipeline(unittest.TestCase):
 
         # 4. Pastikan 5-Fold CV + RandomizedSearchCV + CalibratedClassifierCV + report JSON berjalan utuh
         cv_summary_df, fold_df = run_five_fold_cv(ready_df, n_splits=5)
-        self.assertEqual(len(cv_summary_df), 4)
+        self.assertEqual(len(cv_summary_df), 3)
         self.assertIn("roc_auc_mean", cv_summary_df.columns)
         self.assertIn("brier_high_risk_mean", cv_summary_df.columns)
 

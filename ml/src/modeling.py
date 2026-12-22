@@ -17,7 +17,7 @@ warnings.filterwarnings("ignore", message=".*physical cores.*")
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
@@ -80,9 +80,9 @@ def split_by_patient(
 
 
 def build_candidate_models(random_state: int = 42) -> dict[str, Any]:
-    """Daftar 4 kandidat algoritma klasifikasi tabular klinis (anti-imputation leakage).
+    """Daftar 3 kandidat algoritma klasifikasi tabular klinis (anti-imputation leakage).
 
-    - Model pembanding (LogisticRegression, DecisionTree, RandomForest) memakai SimpleImputer
+    - Model pembanding (LogisticRegression, DecisionTree) memakai SimpleImputer
       di dalam Pipeline sehingga statistik imputasi hanya dihitung pada X_train di tiap fold.
     - HistGradientBoosting menangani nilai NaN secara native tanpa imputasi artifisial.
     """
@@ -108,19 +108,6 @@ def build_candidate_models(random_state: int = 42) -> dict[str, Any]:
                     "clf",
                     DecisionTreeClassifier(
                         max_depth=8,
-                        class_weight="balanced",
-                        random_state=random_state,
-                    ),
-                ),
-            ]
-        ),
-        "Random Forest": Pipeline(
-            [
-                ("imputer", SimpleImputer(strategy="median", keep_empty_features=True)),
-                (
-                    "clf",
-                    RandomForestClassifier(
-                        n_estimators=200,
                         class_weight="balanced",
                         random_state=random_state,
                     ),

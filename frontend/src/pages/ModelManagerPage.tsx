@@ -121,13 +121,13 @@ export const ModelManagerPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Tabel 5-Fold Cross-Validation 4 Algoritma */}
+      {/* Tabel 5-Fold Cross-Validation 3 Algoritma */}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
         <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50">
           <div className="flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-jih-blue shrink-0" aria-hidden="true" />
             <h3 className="text-sm sm:text-base font-bold text-jih-navy">
-              Perbandingan 4 Algoritma Klasifikasi (5-Fold StratifiedGroupKFold Cross-Validation)
+              Perbandingan 3 Algoritma Klasifikasi (5-Fold StratifiedGroupKFold Cross-Validation)
             </h3>
           </div>
           <p className="text-xs text-slate-600 mt-1">
@@ -154,15 +154,19 @@ export const ModelManagerPage: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                cvSummary.map((row, idx) => (
+                cvSummary.map((row) => {
+                  const isSelected = (mlMetrics?.selected_production_model || 'HistGradientBoosting')
+                    .toLowerCase()
+                    .includes(row.model.toLowerCase());
+                  return (
                   <tr
                     key={row.model}
-                    className={idx === 0 ? 'bg-blue-50/50 font-semibold' : 'hover:bg-slate-50'}
+                    className={isSelected ? 'bg-blue-50/50 font-semibold' : 'hover:bg-slate-50'}
                   >
                     <td className="py-3 px-4 text-slate-900">
                       <div className="flex items-center gap-2">
                         <span>{row.model}</span>
-                        {idx === 0 && (
+                        {isSelected && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-jih-blue text-white px-2 py-0.5 rounded">
                             <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
                             <span>Terpilih</span>
@@ -183,7 +187,8 @@ export const ModelManagerPage: React.FC = () => {
                       {formatPct(row.recall_l4_mean)}
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

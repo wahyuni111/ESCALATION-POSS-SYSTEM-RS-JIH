@@ -32,7 +32,7 @@ ml/
 │   ├── config.py                     # Konfigurasi path, pemetaan 10 itemid MIMIC-IV, & definisi shift
 │   ├── mimic_loader.py               # Tahap 1: Load hosp/ & icu/ + agregasi worst-value 4 jam + outcome
 │   ├── preprocessing.py              # Tahap 2: Standardisasi satuan, target outcome nyata, & safety guardrail
-│   ├── modeling.py                   # Tahap 3: Split pasien, 4 model + imputasi per-fold, ROC-AUC/Brier
+│   ├── modeling.py                   # Tahap 3: Split pasien, 3 model + imputasi per-fold, ROC-AUC/Brier
 │   ├── tuning.py                     # Tahap 4: 5-Fold CV, RandomizedSearchCV, & Kalibrasi Sigmoid
 │   └── predictor.py                  # Tahap 5: Layanan inferensi Hybrid (ML Outcome + Guardrail RS JIH)
 ├── tests/

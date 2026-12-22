@@ -45,7 +45,7 @@ def _safe_mean(series: pd.Series) -> float | None:
 def run_five_fold_cv(
     df: pd.DataFrame, target_col: str = "risk_level", n_splits: int = 5
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Menjalankan Cross-Validation berbasis grup subject_id pada ke-4 model kandidat."""
+    """Menjalankan Cross-Validation berbasis grup subject_id pada ke-3 model kandidat."""
     X = df[FEATURE_COLS]
     y = df[target_col]
     groups = df["subject_id"]
