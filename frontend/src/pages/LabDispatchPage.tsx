@@ -24,6 +24,12 @@ import {
   checkBackendHealth,
   predictRiskWithBackend
 } from '../services/apiClient';
+import {
+  LAB_PARAMETER_DICTIONARY,
+  findParameterMeta,
+  getCriticalThresholdNote,
+  getReferenceRangeForParam
+} from '../data/labReferenceRanges';
 
 interface LabDispatchPageProps {
   onNavigate: (page: PageId) => void;
@@ -347,16 +353,23 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
   }, [rooms, selectedRoomId]);
 
   // Form Fields based on RS JIH LAB009
+  const defaultParamMeta = LAB_PARAMETER_DICTIONARY[0];
   const [rm, setRm] = useState<string>(selectedRoom?.rmNumber || '10000032');
   const [eps, setEps] = useState<string>(selectedRoom?.episodeNumber || '25742920');
   const [noLab, setNoLab] = useState<string>(selectedRoom?.noLab || 'MIMIC-LAB-25742920');
-  const [layanan, setLayanan] = useState<string>(
-    selectedRoom?.layananPanel || 'MIMIC-IV Chemistry (Transplant)'
-  );
-  const [pemeriksaan, setPemeriksaan] = useState<string>('PO2');
+  const [layanan, setLayanan] = useState<string>(defaultParamMeta.defaultPanel);
+  const [pemeriksaan, setPemeriksaan] = useState<string>(defaultParamMeta.key);
   const [hasil, setHasil] = useState<string>('42');
-  const [satuan, setSatuan] = useState<string>('mm Hg');
-  const [referenceRange, setReferenceRange] = useState<string>('80 - 100 mm Hg');
+  const [satuan, setSatuan] = useState<string>(defaultParamMeta.defaultUnit);
+  const [referenceRange, setReferenceRange] = useState<string>(
+    getReferenceRangeForParam(defaultParamMeta.key, defaultParamMeta.defaultUnit)
+  );
+
+  const activeParamMeta = findParameterMeta(pemeriksaan);
+  const availableUnits = activeParamMeta ? activeParamMeta.allowedUnits : UNIT_OPTIONS;
+  const criticalThresholdNote = activeParamMeta
+    ? getCriticalThresholdNote(activeParamMeta.key, satuan)
+    : '';
 
   // Timestamps & Communicators
   const [jamDilapor, setJamDilapor] = useState<string>('12/03/2025 12:14:22');
@@ -464,30 +477,58 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
     await runMlPrediction(pemeriksaan, hasil, satuan);
   };
 
-  // Update field defaults when selected room changes
+  // Sinkronkan identitas kamar saat pasien dipilih tanpa menimpa panel pemeriksaan yang sedang diisi
   useEffect(() => {
     if (selectedRoom) {
       if (selectedRoom.rmNumber) setRm(selectedRoom.rmNumber);
       if (selectedRoom.episodeNumber) setEps(selectedRoom.episodeNumber);
       if (selectedRoom.noLab) setNoLab(selectedRoom.noLab);
-      if (selectedRoom.layananPanel) setLayanan(selectedRoom.layananPanel);
       if (selectedRoom.nurseReceiver) setNamaPerawat(selectedRoom.nurseReceiver);
       if (selectedRoom.doctorInCharge) setDokter(selectedRoom.doctorInCharge);
     }
   }, [selectedRoomId]);
 
+  const handleSelectParameter = (selectedValue: string) => {
+    const meta = findParameterMeta(selectedValue);
+    if (!meta) return;
+
+    setPemeriksaan(meta.key);
+    setLayanan(meta.defaultPanel);
+    setSatuan(meta.defaultUnit);
+    setReferenceRange(getReferenceRangeForParam(meta.key, meta.defaultUnit));
+  };
+
+  const handleUnitChange = (nextUnit: string) => {
+    setSatuan(nextUnit);
+    const autoRange = getReferenceRangeForParam(pemeriksaan, nextUnit);
+    if (autoRange) {
+      setReferenceRange(autoRange);
+    }
+  };
+
   const applyPreset = (preset: QuickPreset) => {
     if (preset.roomId) {
       setSelectedRoomId(preset.roomId);
     }
+    const matchedMeta = findParameterMeta(preset.pemeriksaan);
     setRm(preset.rm);
     setEps(preset.eps);
     setNoLab(preset.noLab);
     setLayanan(preset.layanan);
-    setPemeriksaan(preset.pemeriksaan);
-    setHasil(preset.hasil);
-    setSatuan(preset.satuan);
-    setReferenceRange(preset.referenceRange);
+    if (matchedMeta) {
+      setPemeriksaan(matchedMeta.key);
+      const nextUnit = matchedMeta.allowedUnits.includes(preset.satuan)
+        ? preset.satuan
+        : matchedMeta.defaultUnit;
+      setSatuan(nextUnit);
+      setReferenceRange(
+        preset.referenceRange || getReferenceRangeForParam(matchedMeta.key, nextUnit)
+      );
+    } else {
+      setPemeriksaan(preset.pemeriksaan);
+      setSatuan(preset.satuan);
+      setReferenceRange(preset.referenceRange);
+    }
     setJamDilapor(preset.jamDilapor);
     setNamaPerawat(preset.namaPerawat);
     setDokter(preset.dokter);
@@ -765,8 +806,8 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
               </span>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <label htmlFor="layanan-panel" className="block text-[11px] font-medium text-slate-600 mb-1">
+                <div className="sm:col-span-2 min-w-0">
+                  <label htmlFor="layanan-panel" className="block text-[11px] font-medium text-slate-700 mb-1">
                     Layanan / Panel Pemeriksaan:
                   </label>
                   <input
@@ -774,16 +815,16 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
                     type="text"
                     value={layanan}
                     onChange={(e) => setLayanan(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs text-slate-900 outline-none focus:border-jih-blue"
-                    placeholder="Contoh: ANALISA GAS DARAH Kelas VIP, NATRIUM - KALIUM - KLORIDA"
+                    className="w-full min-h-[40px] bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-jih-blue focus:ring-2 focus:ring-jih-blue/25"
+                    placeholder="Otomatis sesuai parameter atau isi nama panel layanan"
                     required
                   />
                 </div>
 
-                <div>
-                  <span className="flex items-center justify-between gap-1 text-[11px] font-medium text-slate-600 mb-1">
+                <div className="min-w-0">
+                  <span className="flex items-center justify-between gap-1 text-[11px] font-medium text-slate-700 mb-1">
                     <span>Flag Kritis LIS:</span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600">
                       <Lock className="w-3 h-3" aria-hidden="true" />
                       <span>Otomatis ML</span>
                     </span>
@@ -792,36 +833,43 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
                     role="status"
                     aria-live="polite"
                     aria-label="Flag Kritis LIS hasil prediksi ML"
-                    className={`w-full border rounded-lg px-2.5 py-2 flex items-center justify-between gap-2 select-none ${flagMeta.containerClass}`}
+                    className={`w-full min-h-[40px] border rounded-lg px-2.5 py-2 flex items-center justify-between gap-2 select-none ${flagMeta.containerClass}`}
                   >
                     <span className={`text-xs font-mono font-bold ${flagMeta.symbolClass}`}>
                       {flagMeta.symbol}
                     </span>
-                    <span className="text-[10px] font-medium text-slate-600 truncate">
+                    <span className="text-[10px] font-medium text-slate-700 truncate">
                       {flagMeta.note}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <div className="sm:col-span-2">
-                  <label htmlFor="pemeriksaan" className="block text-[11px] font-medium text-slate-600 mb-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="sm:col-span-2 min-w-0">
+                  <label htmlFor="pemeriksaan" className="block text-[11px] font-medium text-slate-700 mb-1">
                     Parameter Pemeriksaan:
                   </label>
-                  <input
+                  <select
                     id="pemeriksaan"
-                    type="text"
-                    value={pemeriksaan}
-                    onChange={(e) => setPemeriksaan(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-semibold text-slate-900 outline-none focus:border-jih-blue"
-                    placeholder="Contoh: PO2, Natrium, Glukosa Sewaktu, Trombosit"
+                    value={activeParamMeta?.key || pemeriksaan}
+                    onChange={(e) => handleSelectParameter(e.target.value)}
+                    className="w-full min-h-[40px] bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-900 hover:border-slate-400 focus:outline-none focus:border-jih-blue focus:ring-2 focus:ring-jih-blue/25 transition-colors"
                     required
-                  />
+                  >
+                    {!activeParamMeta && pemeriksaan && (
+                      <option value={pemeriksaan}>{pemeriksaan}</option>
+                    )}
+                    {LAB_PARAMETER_DICTIONARY.map((param) => (
+                      <option key={param.key} value={param.key}>
+                        {param.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
-                <div>
-                  <label htmlFor="hasil-uji" className="block text-[11px] font-medium text-slate-600 mb-1">
+                <div className="min-w-0">
+                  <label htmlFor="hasil-uji" className="block text-[11px] font-medium text-slate-700 mb-1">
                     Nilai Hasil:
                   </label>
                   <input
@@ -829,27 +877,34 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
                     type="text"
                     value={hasil}
                     onChange={(e) => setHasil(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-bold text-rose-700 outline-none focus:border-jih-blue"
+                    className="w-full min-h-[40px] bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-bold text-rose-700 focus:outline-none focus:border-jih-blue focus:ring-2 focus:ring-jih-blue/25"
                     placeholder="42 / 831.36"
                     required
                   />
                 </div>
 
-                <div>
-                  <label htmlFor="satuan-uji" className="block text-[11px] font-medium text-slate-600 mb-1">
-                    Satuan:
-                  </label>
+                <div className="min-w-0">
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <label htmlFor="satuan-uji" className="block text-[11px] font-medium text-slate-700">
+                      Satuan:
+                    </label>
+                    {availableUnits.length === 1 && (
+                      <span className="text-[10px] font-semibold text-slate-600">
+                        Baku RS JIH
+                      </span>
+                    )}
+                  </div>
                   <select
                     id="satuan-uji"
                     value={satuan}
-                    onChange={(e) => setSatuan(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-mono font-semibold text-slate-900 hover:border-slate-300 focus:outline-none focus:border-jih-blue focus:ring-2 focus:ring-jih-blue/25 transition-colors"
+                    onChange={(e) => handleUnitChange(e.target.value)}
+                    className="w-full min-h-[40px] bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-mono font-semibold text-slate-900 hover:border-slate-400 focus:outline-none focus:border-jih-blue focus:ring-2 focus:ring-jih-blue/25 transition-colors"
                     required
                   >
-                    {!UNIT_OPTIONS.includes(satuan) && satuan && (
+                    {!availableUnits.includes(satuan) && satuan && (
                       <option value={satuan}>{satuan}</option>
                     )}
-                    {UNIT_OPTIONS.map((unit) => (
+                    {availableUnits.map((unit) => (
                       <option key={unit} value={unit}>
                         {unit}
                       </option>
@@ -858,32 +913,45 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="reference-range" className="block text-[11px] font-medium text-slate-600 mb-1">
-                    Rentang Rujukan Normal:
-                  </label>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label htmlFor="reference-range" className="block text-[11px] font-medium text-slate-700">
+                      Rentang Rujukan Normal:
+                    </label>
+                    {activeParamMeta && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600">
+                        <Lock className="w-3 h-3" aria-hidden="true" />
+                        <span>Otomatis Kamus RS JIH</span>
+                      </span>
+                    )}
+                  </div>
                   <input
                     id="reference-range"
                     type="text"
                     value={referenceRange}
-                    onChange={(e) => setReferenceRange(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs text-slate-700 outline-none focus:border-jih-blue"
-                    placeholder="80 - 100 mm Hg"
+                    readOnly
+                    className="w-full min-h-[40px] border rounded-lg px-2.5 py-2 text-xs bg-slate-50 border-slate-300 text-slate-900 font-semibold focus:outline-none focus:border-jih-blue focus:ring-2 focus:ring-jih-blue/25"
+                    placeholder="Otomatis mengikuti parameter"
                   />
+                  {activeParamMeta && (
+                    <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+                      Spesimen: <span className="font-semibold text-slate-800">{activeParamMeta.specimen}</span> • {criticalThresholdNote}
+                    </p>
+                  )}
                 </div>
 
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700">
                       <span>Klasifikasi Risiko CDS Ruang Jaga:</span>
-                      <Lock className="w-3 h-3 text-slate-500" aria-hidden="true" />
+                      <Lock className="w-3 h-3 text-slate-600" aria-hidden="true" />
                     </span>
                     <button
                       type="button"
                       onClick={handlePredictRisk}
                       disabled={isPredicting || !pemeriksaan.trim() || !hasil.trim()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-jih-blue text-white hover:bg-jih-blue-hover text-[10px] font-semibold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jih-blue/40"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 sm:py-1 min-h-[44px] sm:min-h-[28px] rounded bg-jih-blue text-white hover:bg-jih-blue-hover text-[10px] font-semibold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jih-blue/40"
                       title="Jalankan ulang klasifikasi level risiko otomatis menggunakan model Machine Learning"
                     >
                       <Cpu className="w-3 h-3" aria-hidden="true" />
@@ -894,7 +962,7 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
                     role="status"
                     aria-live="polite"
                     aria-label="Klasifikasi Risiko CDS Ruang Jaga hasil prediksi ML"
-                    className={`w-full border rounded-lg px-2.5 py-2 text-xs font-semibold flex items-center justify-between gap-2 select-none ${getRiskBoxClass(
+                    className={`w-full min-h-[40px] border rounded-lg px-2.5 py-2 text-xs font-semibold flex items-center justify-between gap-2 select-none ${getRiskBoxClass(
                       predictedRiskLevel,
                       isPredicting
                     )}`}
@@ -908,7 +976,7 @@ export const LabDispatchPage: React.FC<LabDispatchPageProps> = ({ onNavigate }) 
                         ? 'Prediksi ML belum tersedia (periksa koneksi backend)'
                         : 'Isi parameter dan nilai hasil untuk prediksi otomatis ML'}
                     </span>
-                    <span className="text-[10px] font-mono text-slate-600 shrink-0">
+                    <span className="text-[10px] font-mono text-slate-700 shrink-0">
                       {predictedRiskLevel !== null ? `L${predictedRiskLevel}` : 'ML'}
                     </span>
                   </div>
